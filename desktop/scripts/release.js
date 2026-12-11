@@ -25,13 +25,14 @@ if (bump !== 'none') run('npm', ['version', bump, '--no-git-tag-version']);
 const v = readPkg().version;
 run('npm', ['run', 'dist']);
 
-const exe = `dist/Vaelmoor-Setup-${v}.exe`;
+const pkg = readPkg(), name = pkg.productName, admin = pkg.vaelmoorEdition === 'admin';
+const exe = 'dist/' + pkg.build.nsis.artifactName.replace('${version}', v).replace('${ext}', 'exe');
 for (const f of [exe, `${exe}.blockmap`, 'dist/latest.yml']) {
   if (!fs.existsSync(path.join(root, f))) throw new Error(`Missing build output: ${f}`);
 }
 run('git', ['add', '-A']);
-try { run('git', ['commit', '-m', `Vaelmoor ${v}`, '-m', 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>']); } catch (e) { /* nothing new to commit */ }
+try { run('git', ['commit', '-m', `${name} ${v}`, '-m', 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>']); } catch (e) { /* nothing new to commit */ }
 run('git', ['push']);
 run(gh, ['release', 'create', `v${v}`, exe, `${exe}.blockmap`, 'dist/latest.yml',
-  '--repo', `${owner}/${repo}`, '--title', `Vaelmoor ${v}`, '--notes', notes]);
-console.log(`Released Vaelmoor ${v}. Installed copies will update on their own.`);
+  '--repo', `${owner}/${repo}`, '--title', `${name} ${v}`, '--notes', notes]);
+console.log(`Released ${name} ${v}.` + (admin ? ' It is on the private repository; download and install it by hand.' : ' Installed copies will update on their own.'));

@@ -1,8 +1,8 @@
 {
   "name": "vaelmoor",
   "productName": "Vaelmoor",
-  "version": "1.0.0",
-  "description": "An online-style 3D fantasy RPG: six races, five classes, quests, professions and talent trees to level 420.",
+  "version": "1.1.0",
+  "description": "An online 3D fantasy RPG: six races, five classes, quests, professions, parties, chat and talent trees to level 420.",
   "author": "Chogro",
   "homepage": "https://github.com/Chogro/vaelmoor-public",
   "main": "main.js",
@@ -50,9 +50,11 @@
   "devDependencies": {
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
-    "three": "0.165.0"
+    "three": "0.165.0",
+    "peerjs": "1.5.5"
   },
   "allowScripts": {
     "electron@45.7.0": true
-  }
+  },
+  "vaelmoorEdition": "public"
 }

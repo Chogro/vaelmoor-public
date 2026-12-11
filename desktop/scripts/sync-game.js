@@ -20,7 +20,13 @@ if (!html.includes(cdn + 'build/three.module.js') || !html.includes(cdn + 'examp
   throw new Error(`index.html does not load three@${threeVersion} from jsdelivr. Match the "three" version in package.json to the game's import map.`);
 }
 html = html.split(cdn).join('./vendor/three/');
+// online play: PeerJS plus the peer-to-peer room, loaded before the game's modules
+const tag = '<script type="importmap">';
+if (!html.includes(tag)) throw new Error('index.html has no import map to load the online layer before.');
+html = html.replace(tag, '<script src="peerjs.min.js"></script>\n<script src="netpeer.js"></script>\n' + tag);
 fs.writeFileSync(path.join(web, 'index.html'), html);
+fs.copyFileSync(require.resolve('peerjs/dist/peerjs.min.js', { paths: [root] }), path.join(web, 'peerjs.min.js'));
+fs.copyFileSync(path.join(root, 'netpeer.js'), path.join(web, 'netpeer.js'));
 
 // the game's modules
 const src = path.join(game, 'src');
@@ -51,6 +57,17 @@ while (queue.length) {
   for (const m of text.matchAll(/(?:from|import)\s*['"](\.{1,2}\/[^'"]+)['"]/g)) queue.push(path.posix.join(path.posix.dirname(rel), m[1]));
 }
 
+// Edition: the Admin edition gets the game master's signing key; the public app must never contain it,
+// nor the admin panel's code. Stop the build if either rule would be broken.
+const edition = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).vaelmoorEdition || 'public';
+const fullPanel = fs.readFileSync(path.join(src, 'admin.js'), 'utf8').includes('buildPanel');
+if (edition === 'admin') {
+  if (!fullPanel) throw new Error('The Admin edition must be built from the private game (src/admin.js has no panel here).');
+  const key = process.env.VM_ADMIN_KEY || path.join(root, '..', '..', 'Vaelmoor-keys', 'admin-key.json');
+  if (!fs.existsSync(key)) throw new Error(`Admin signing key not found at ${key}`);
+  fs.copyFileSync(key, path.join(web, 'admin-key.json'));
+} else if (fullPanel) throw new Error('The public app must be built from the public copy, without the admin panel.');
+
 const icon = path.join(root, 'build', 'icon.png');
 if (fs.existsSync(icon)) fs.copyFileSync(icon, path.join(web, 'icon.png'));
-console.log(`Game copied into web/: ${modules.length} modules, Three.js ${threeVersion} with ${seen.size} addon files.`);
+console.log(`Game copied into web/ (${edition} edition): ${modules.length} modules, Three.js ${threeVersion} with ${seen.size} addon files, online layer included.`);

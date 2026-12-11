@@ -2,6 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('vmDesktop', {
+  edition: ipcRenderer.sendSync('vm-edition'),
   getVersion: () => ipcRenderer.invoke('vm-version'),
   onUpdate: (cb) => {
     ipcRenderer.on('vm-update', (_e, state) => cb(state));

@@ -205,7 +205,7 @@ function chatCommand(t) {
   if (['help', '?'].includes(cmd)) return sys('Commands: /s say, /p party, /g general, /w name message, /r reply, /invite name, /leave, /who, /roll, /dance, /wave, /cheer, /sit');
   sys('Unknown command. Type /help.');
 }
-function say(chan, text) { if (!text) return; if (G.isMuted?.(C.name)) return sys(`You are muted by the game master for ${G.mutedFor(C.name)} more minutes.`); if (net.state !== 'on' && chan !== 's') { sys(window.vmDesktop ? 'Online chat is not part of the Windows app yet.' : 'Online chat is not available here. Open Vaelmoor from its claude.ai link to talk with other players.'); } sendChat(chan, text); }
+function say(chan, text) { if (!text) return; if (G.isMuted?.(C.name)) return sys(`You are muted by the game master for ${G.mutedFor(C.name)} more minutes.`); if (net.state !== 'on' && chan !== 's') { sys(window.vmDesktop ? 'You are not connected to the online world right now.' : 'Online chat is not available here. Open Vaelmoor from its claude.ai link to talk with other players.'); } sendChat(chan, text); }
 function fmtChat(m) {
   const fcol = FACTIONS[m.fac]?.col || '#fff';
   const nm = `${m.gm ? '<span class="gm">GM</span>' : ''}<span class="nm" data-n="${esc(m.from)}" style="color:${m.self ? '#fff' : fcol}">${esc(m.from)}</span>`;
@@ -641,8 +641,8 @@ function buildWindows() {
       h += `<p class="dim" style="font-size:12.5px">Party members in the same zone share kills, quest credit and healing. Type /p to talk to your party.</p>`;
     } else h += `<p class="dim">You are not in a party. Invite someone from the list below, or type /invite name.</p>`;
     h += `<div class="lab" style="margin-top:10px">Players online</div>`;
-    if (!on) h += `<p class="dim">${net.state === 'checking' ? 'Connecting…' : window.vmDesktop ? 'Online play is not part of the Windows app yet. For now the app is single-player.' : 'Online play needs Vaelmoor opened from its claude.ai link while signed in. Share the link with friends so they can join you.'}</p>`;
-    else if (!net.online.length) h += `<p class="dim">Nobody else is online right now. Share this page's link with friends so they can create heroes and join you.</p>`;
+    if (!on) h += `<p class="dim">${net.state === 'checking' ? 'Connecting…' : window.vmDesktop ? 'Could not reach the online world. Check your internet connection, then restart Vaelmoor.' : 'Online play needs Vaelmoor opened from its claude.ai link while signed in. Share the link with friends so they can join you.'}</p>`;
+    else if (!net.online.length) h += `<p class="dim">Nobody else is online right now. ${window.vmDesktop ? 'Friends who install Vaelmoor join the same world automatically.' : 'Share this page\'s link with friends so they can create heroes and join you.'}</p>`;
     else h += `<div class="list">` + net.online.map(o => `<div class="it"><span class="crest" style="width:26px;height:26px;font-size:12px;background:${FACTIONS[o.fac].col}">${esc(o.name[0])}</span>${o.gm ? '<span class="gm">GM</span>' : ''}<b style="color:${CLASSES[o.cls].col}">${esc(o.name)}</b><span class="dim">${o.level} ${RACES[o.race].name} ${CLASSES[o.cls].name} · ${esc(ZONES[o.zone]?.name || '')}</span><span style="flex:1"></span><button class="btn sm" data-wh="${esc(o.name)}">Whisper</button>${!hostileFactions(RACES[C.race].fac, o.fac) && !o.pt ? `<button class="btn sm" data-inv="${esc(o.pid)}">Invite</button>` : ''}</div>`).join('') + `</div>`;
     b.innerHTML = h;
     for (const e of b.querySelectorAll('[data-wh]')) e.onclick = () => { $('chatIn').value = '/w ' + e.dataset.wh + ' '; $('chatIn').focus(); };

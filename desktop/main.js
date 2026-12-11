@@ -1,4 +1,7 @@
 // Vaelmoor desktop: a window around the game, plus automatic updates from GitHub releases.
+// Two editions share this file. The public app updates itself from the public repository's releases.
+// The Vaelmoor Admin edition carries the game master's signing key (web/admin-key.json) and is
+// released only on the private repository, so it does not update itself.
 const { app, BrowserWindow, Menu, ipcMain, shell, protocol } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -12,6 +15,8 @@ if (process.env.VM_SHOT) app.setPath('userData', fs.mkdtempSync(path.join(requir
 // The game is a set of ES modules, which browsers will not load from file:// pages. The app serves
 // its web/ folder from app://vaelmoor/ instead; saves live under that address too.
 const WEB = path.join(__dirname, 'web');
+const EDITION = fs.existsSync(path.join(WEB, 'admin-key.json')) ? 'admin' : 'public';
+const TITLE = EDITION === 'admin' ? 'Vaelmoor Admin' : 'Vaelmoor';
 const ORIGIN = 'app://vaelmoor';
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
@@ -66,7 +71,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 600,
     backgroundColor: '#06080b',
-    title: 'Vaelmoor',
+    title: TITLE,
     icon: path.join(WEB, 'icon.png'),
     autoHideMenuBar: true,
     // development checks open the window without taking keyboard focus from whatever the user is doing
@@ -113,16 +118,20 @@ function createWindow() {
           await win.webContents.executeJavaScript(`(async () => {
             const $ = id => document.getElementById(id), wait = ms => new Promise(r => setTimeout(r, ms));
             for (let i = 0; i < 40 && $('acct').classList.contains('hidden'); i++) await wait(250);
-            $('acctName').value = 'AppTester'; $('acctPass').value = 'apptest-pass1'; $('acctPass2').value = 'apptest-pass1'; $('acctGo').click();
+            $('acctName').value = '${process.env.VM_NAME || 'AppTester'}'; $('acctPass').value = 'apptest-pass1'; $('acctPass2').value = 'apptest-pass1'; $('acctGo').click();
             for (let i = 0; i < 40 && $('cc').classList.contains('hidden'); i++) await wait(250);
-            $('ccName').value = 'Apphero'; $('ccGo').click();
+            $('ccName').value = '${process.env.VM_NAME || 'Apphero'}'; $('ccGo').click();
             for (let i = 0; i < 80 && window.__v && window.__v.G.mode !== 'world'; i++) await wait(250);
-            window.__v.G.todOverride = 0.4; return 'ok';
+            window.__v.G.todOverride = 0.4;
+            await wait(Number('${process.env.VM_WAIT || 0}'));
+            ${process.env.VM_JS ? process.env.VM_JS + ';' : ''}
+            if ('${process.env.VM_SAY || ''}') { const n = await import('./src/net.js'); n.sendChat('g', '${process.env.VM_SAY || ''}'); await wait(3000); }
+            return 'ok';
           })()`).catch((e) => console.error(e));
           await new Promise((r) => setTimeout(r, 4000));
         }
         const report = await win.webContents.executeJavaScript(
-          "JSON.stringify({ mode: window.__v && window.__v.G.mode, desktop: !!window.vmDesktop, admin: window.__v && window.__v.G.isAdmin, classes: [...document.querySelectorAll('#ccClass .card b')].map(b => b.textContent), net: window.__v && window.__v.G.netState && window.__v.G.netState.state, zone: (document.getElementById('zoneName') || {}).textContent })").catch((e) => String(e));
+          "JSON.stringify({ mode: window.__v && window.__v.G.mode, desktop: !!window.vmDesktop, admin: window.__v && window.__v.G.isAdmin, edition: window.vmDesktop && window.vmDesktop.edition, role: window.vmRoom && window.vmRoom.role(), online: window.__v && window.__v.G.netState && window.__v.G.netState.online.map(o => o.name + (o.gm ? ' [GM]' : '')), chat: [...document.querySelectorAll('#chatLog .m')].slice(-3).map(e => e.textContent), classes: [...document.querySelectorAll('#ccClass .card b')].map(b => b.textContent), net: window.__v && window.__v.G.netState && window.__v.G.netState.state, zone: (document.getElementById('zoneName') || {}).textContent })").catch((e) => String(e));
         console.log('VM_REPORT', report);
         const img = await win.webContents.capturePage();
         fs.writeFileSync(process.env.VM_SHOT, img.toPNG());
@@ -137,7 +146,7 @@ function createWindow() {
 }
 
 function setupUpdates() {
-  if (!app.isPackaged) return;
+  if (!app.isPackaged || EDITION === 'admin') return;
   let autoUpdater;
   try {
     ({ autoUpdater } = require('electron-updater'));
@@ -161,6 +170,7 @@ function setupUpdates() {
 
 ipcMain.handle('vm-update-state', () => updateState);
 ipcMain.handle('vm-version', () => app.getVersion());
+ipcMain.on('vm-edition', (e) => { e.returnValue = EDITION; });
 ipcMain.on('vm-fullscreen', () => { if (win && !win.isDestroyed()) win.setFullScreen(!win.isFullScreen()); });
 ipcMain.on('vm-quit', () => app.quit());
 

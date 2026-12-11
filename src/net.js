@@ -23,7 +23,12 @@ export async function initNet(sc) {
   try {
     const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     if (local && !window.claude) await new Promise(res => { const s = document.createElement('script'); s.src = 'netmock.js'; s.onload = s.onerror = res; document.head.appendChild(s); });
-    if (window.vmDesktop) { net.state = 'off'; emit('net'); return; }
+    // the Windows app brings its own peer-to-peer room (netpeer.js) in place of claude.ai's
+    if (window.vmDesktop) {
+      for (let i = 0; i < 25 && !window.vmRoom; i++) await new Promise(r => setTimeout(r, 100));
+      if (!window.vmRoom) { net.state = 'off'; emit('net'); return; }
+      ROOM = window.vmRoom; G.netRoom = ROOM; net.state = 'on'; emit('net'); return;
+    }
     for (let i = 0; i < 25 && !(window.claude && window.claude.use); i++) await new Promise(r => setTimeout(r, 200));
     if (!window.claude?.use) { net.state = 'off'; emit('net'); return; }
     const r = await window.claude.use('room');
@@ -92,12 +97,13 @@ export function findPeer(nameOrId) { const k = String(nameOrId).toLowerCase(); f
 // ---------- incoming ----------
 const GIB = 'abcdeghiklmnoprstuvwyz';
 function garble(t) { let h = 0; return t.replace(/[a-z]+/gi, w => { h = (h * 31 + w.length) % 997; return Array.from(w, (_, i) => GIB[(h + i * 7 + w.charCodeAt(0)) % GIB.length]).join(''); }); }
+// New messages from a player since we last looked. The first sight of a player replays nothing, but it
+// must still set the starting point (0 when they have sent nothing yet), or their first message is lost.
 function fresh(pid, list, k) {
-  const key = pid + k, last = seen.get(key) ?? -1;
-  if (!Array.isArray(list)) return [];
-  const out = list.filter(x => Array.isArray(x) && typeof x[0] === 'number' && x[0] > last);
-  if (list.length) seen.set(key, Math.max(last, ...list.map(x => x[0] | 0)));
-  return last === -1 ? [] : out; // the first sight of a peer replays nothing
+  const key = pid + k, first = !seen.has(key), last = seen.get(key) ?? 0;
+  const items = Array.isArray(list) ? list.filter(x => Array.isArray(x) && typeof x[0] === 'number') : [];
+  seen.set(key, items.reduce((m, x) => Math.max(m, x[0] | 0), last));
+  return first ? [] : items.filter(x => x[0] > last);
 }
 function onPeers() {
   if (!ROOM || !C) return;
@@ -119,7 +125,7 @@ function onPeers() {
     r.name = String(q.n).slice(0, 18); r.level = clamp(q.l | 0, 1, 420); r.race = RACES[q.r] ? q.r : 'valeborn'; r.cls = CLASSES[q.c] ? q.c : 'bulwark';
     r.fac = RACES[r.race].fac; r.zone = q.z; r.hp = clamp(q.hp | 0, 0, 100); r.res = q.rs | 0; r.pt = typeof q.pt === 'string' ? q.pt : null; r.pm = Array.isArray(q.pm) ? q.pm : null;
     // the GM tag comes from claude.ai's own stamp on the sender (pe.by), which presence cannot fake
-    r.gm = !!(G.ownerId && pe.by && pe.by === G.ownerId);
+    r.gm = !!(G.ownerId && pe.by && pe.by === G.ownerId) || (G.gmPids && (G.gmPids.get(pid) || 0) > Date.now());
     r.hostile = hostileFactions(fac(), r.fac); r.dead = Array.isArray(q.a) && q.a[2] === 1; r.seen = now; r.tg = q.tg;
     if (Array.isArray(q.p)) { r.tp.set(q.p[0] / 10, q.p[1] / 10, q.p[2] / 10); r.tyaw = q.p[3] / 100; }
     r.anim = Array.isArray(q.a) ? q.a : [0, 0, 0, '', 0, 0];
