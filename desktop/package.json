@@ -1,0 +1,58 @@
+{
+  "name": "vaelmoor",
+  "productName": "Vaelmoor",
+  "version": "1.0.0",
+  "description": "An online-style 3D fantasy RPG: six races, five classes, quests, professions and talent trees to level 420.",
+  "author": "Chogro",
+  "homepage": "https://github.com/Chogro/vaelmoor-public",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "sync": "node scripts/sync-game.js",
+    "icon": "electron scripts/make-icon.js",
+    "start": "npm run sync && electron .",
+    "dist": "npm run sync && electron-builder --win nsis --publish never",
+    "release": "node scripts/release.js"
+  },
+  "build": {
+    "appId": "com.vaelmoor.game",
+    "productName": "Vaelmoor",
+    "files": [
+      "main.js",
+      "preload.js",
+      "web/**/*"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Vaelmoor-Setup-${version}.${ext}",
+      "shortcutName": "Vaelmoor"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Chogro",
+        "repo": "vaelmoor-public"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "three": "0.165.0"
+  },
+  "allowScripts": {
+    "electron@45.7.0": true
+  }
+}

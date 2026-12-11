@@ -306,6 +306,7 @@ export function serialize() {
 let cloud = null, cloudBusy = false, cloudPend = null, cloudT = 0;
 export async function connectCloud() {
   try {
+    if (window.vmDesktop) return null; // the Windows app saves on this computer only
     for (let i = 0; i < 25 && !(window.claude && window.claude.use); i++) await new Promise(r => setTimeout(r, 200));
     if (!window.claude?.use) return null;
     const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);

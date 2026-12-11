@@ -49,7 +49,7 @@ export function showAccountScreen(onDone, mode = 'create') {
   $('acctRole').innerHTML = login ? `Welcome back${account.name ? ', <b>' + esc(account.name) + '</b>' : ''}.` : G.isAdmin
     ? '<b style="color:#ff9a5a">This is the Admin account.</b> claude.ai confirms you own Vaelmoor, so this account gets the game master panel, the hidden Summoner class and a GM tag other players can see.'
     : 'This is a Player account. Your heroes, gear and progress belong to it.';
-  $('acctNote').textContent = login ? '' : cloudInfo() ? 'Only a scrambled fingerprint of your password is saved, in your private account data. Nobody else can read it, and your account follows you to any device where you are signed in to claude.ai.' : 'You are not signed in to claude.ai here, so this account is kept in this browser only.';
+  $('acctNote').textContent = login ? '' : cloudInfo() ? 'Only a scrambled fingerprint of your password is saved, in your private account data. Nobody else can read it, and your account follows you to any device where you are signed in to claude.ai.' : window.vmDesktop ? 'Your account and heroes are saved on this computer.' : 'You are not signed in to claude.ai here, so this account is kept in this browser only.';
   const name = $('acctName'), pw = $('acctPass'), pw2 = $('acctPass2');
   name.value = account.name && (login || rename || mode === 'reset' || account.name) ? account.name : ''; pw.value = ''; pw2.value = '';
   name.disabled = mode === 'reset';

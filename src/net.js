@@ -23,6 +23,7 @@ export async function initNet(sc) {
   try {
     const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     if (local && !window.claude) await new Promise(res => { const s = document.createElement('script'); s.src = 'netmock.js'; s.onload = s.onerror = res; document.head.appendChild(s); });
+    if (window.vmDesktop) { net.state = 'off'; emit('net'); return; }
     for (let i = 0; i < 25 && !(window.claude && window.claude.use); i++) await new Promise(r => setTimeout(r, 200));
     if (!window.claude?.use) { net.state = 'off'; emit('net'); return; }
     const r = await window.claude.use('room');
