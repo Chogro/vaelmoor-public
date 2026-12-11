@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaelmoor</title>
+<meta name="claude:search" content="Vaelmoor is an online 3D fantasy role-playing game in the browser, in the style of classic MMORPGs. Create a hero from six races across three factions and five classes, then quest through race starting zones, fight creatures and bosses, party up and chat with other players, learn gathering and crafting professions like alchemy and smithing, and spend points in a class talent tree and a shared passive tree up to level 420. Switch between first and third person.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus+SC&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: heroic high fantasy, warm and adventurous; a game, so the world is the picture
+IDEA: a traveler's brass-bound field kit: slate panels, engraved bronze rims, enamel faction colours
+PICTURE: the live 3D world fills the screen; frames sit at its edges like a helm's visor
+COLOUR and TYPE: deep slate #12161c panels, bronze #c9a15a rims, faction blue/red/green accents; Marcellus SC titles, Nunito Sans text
+LAYOUT: unit frames top-left, minimap top-right, chat bottom-left, action bars bottom-centre, panels as centred books
+*/
+:root{--br:#c9a15a;--br2:#7a5f33;--ink:#eee6d4;--dim:#a8a08e;--pan:rgba(14,17,22,.93);--pan2:rgba(24,28,36,.96);--edge:#4a3c24;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#06080b;color:var(--ink);font:14px/1.4 'Nunito Sans',system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+.hidden{display:none!important}
+h1,h2,h3,.ttl{font-family:'Marcellus SC',Georgia,serif;font-weight:400;letter-spacing:.02em}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{background:linear-gradient(#3a2e1c,#20180e);border:1px solid var(--br);border-radius:6px;padding:8px 16px;color:#f4e3bd;font-weight:700;min-height:38px;box-shadow:inset 0 1px 0 rgba(255,230,170,.2),0 2px 6px rgba(0,0,0,.5)}
+.btn:hover{background:linear-gradient(#4e3e24,#2a2012);border-color:#f0cf86}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.sm{padding:4px 10px;min-height:28px;font-size:13px}
+.btn.red{background:linear-gradient(#5a1e16,#2e0e0a);border-color:#c8684a}
+.btn.big{font-size:18px;padding:12px 28px;font-family:'Marcellus SC',serif}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #ffd982;outline-offset:2px}
+input,select{font:inherit;color:var(--ink);background:#0c0f13;border:1px solid var(--br2);border-radius:5px;padding:7px 10px;font-size:16px}
+kbd{font:800 11px 'Nunito Sans';background:#2a2318;border:1px solid var(--br2);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:#f1dca8}
+.dim{color:var(--dim)}
+.q0{color:#9d9d9d}.q1{color:#fff}.q2{color:#1eff00}.q3{color:#2a8cff}.q4{color:#b04aff}.q5{color:#ff8000}
+
+/* ---------- loading / screens ---------- */
+#loading{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#1a2230,#06080b 70%)}
+#loading .box{width:min(520px,86vw);text-align:center}
+#loading h1{font-size:clamp(44px,8vw,84px);margin:0;color:#f3dfae;text-shadow:0 0 30px rgba(255,190,90,.35),0 4px 0 #3a2a10}
+#loadBarW{height:8px;background:#0b0d10;border:1px solid var(--br2);border-radius:5px;margin:22px 0 10px;overflow:hidden}
+#loadBar{height:100%;width:0;background:linear-gradient(90deg,#8a6a2a,#f0cf86);transition:width .3s}
+.screen{position:fixed;inset:0;z-index:40;pointer-events:none}
+.screen>*{pointer-events:auto}
+.logo{position:absolute;top:18px;left:50%;transform:translateX(-50%);font:400 clamp(34px,5vw,58px)/1 'Marcellus SC',serif;color:#f3dfae;text-shadow:0 0 24px rgba(255,190,90,.35),0 3px 0 #2a1e0a;pointer-events:none;white-space:nowrap}
+.side{position:absolute;top:90px;bottom:24px;width:min(380px,34vw);background:var(--pan);border:1px solid var(--edge);border-radius:12px;padding:16px;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.side.l{left:22px}.side.r{right:22px}
+.side h2{margin:4px 0 10px;color:#f0d79c;font-size:22px}
+.charRow{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid #2a2418;border-radius:8px;margin-bottom:8px;cursor:pointer;background:#13171d}
+.charRow:hover{border-color:var(--br2)}.charRow.sel{border-color:var(--br);background:#211c12}
+.charRow .nm{font:400 18px 'Marcellus SC'}
+.crest{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;font:400 18px 'Marcellus SC';color:#fff;border:2px solid rgba(255,255,255,.35)}
+.bottomBar{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.facTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+.facTab{padding:8px 4px;border-radius:8px;border:2px solid #2a2418;background:#12161b;text-align:center;font:400 13px 'Marcellus SC';cursor:pointer}
+.facTab.sel{border-color:currentColor;background:#1d1a14}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.card{border:2px solid #2a2418;border-radius:9px;padding:8px 10px;background:#12161b;cursor:pointer}
+.card:hover{border-color:var(--br2)}.card.sel{border-color:var(--br);background:#211c12}
+.card b{font:400 16px 'Marcellus SC';display:block}
+.card small{color:var(--dim);display:block;font-size:12px;line-height:1.3}
+.desc{color:#d6cdb8;font-size:13.5px;margin:10px 0}
+.sw{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.sw button{width:30px;height:30px;border-radius:50%;border:2px solid #000;box-shadow:0 0 0 1px #555}
+.sw button.sel{box-shadow:0 0 0 2px #ffd982}
+.lab{font:400 14px 'Marcellus SC';color:#e9d2a0;margin-top:8px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+.acctBox{position:absolute;left:50%;top:50%;transform:translate(-50%,-45%);width:min(460px,90vw);background:var(--pan);border:1px solid var(--br2);border-radius:12px;padding:20px 22px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.acctBox h2{margin:0 0 8px;color:#f0d79c;font-size:24px}
+#acctBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13.5px;padding-bottom:10px;margin-bottom:6px;border-bottom:1px solid #2e2618}
+.role{font:800 11px 'Nunito Sans';padding:1px 7px;border-radius:9px;background:#2a3a2a;color:#9fe09f}
+.role.adm{background:#4a2410;color:#ffb07a}
+.gm{font:800 10px 'Nunito Sans';padding:0 5px;border-radius:7px;background:#ff7a2a;color:#1a0a00;margin-right:3px;vertical-align:1px}
+#ccErr{color:#ff8a6a;min-height:20px;margin-top:6px}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+#hud .pe,#hud button,#hud input{pointer-events:auto}
+.frame{position:absolute;display:flex;gap:8px;align-items:center;background:linear-gradient(#1b2028f0,#0e1116f0);border:1px solid var(--edge);border-radius:40px 10px 10px 40px;padding:5px 10px 5px 5px;box-shadow:0 4px 14px rgba(0,0,0,.6)}
+#pf{left:12px;top:12px;width:280px}
+#tf{left:306px;top:12px;width:280px}
+.port{width:54px;height:54px;border-radius:50%;border:2px solid var(--br);flex:none;display:grid;place-items:center;font:400 22px 'Marcellus SC';color:#fff;position:relative;text-shadow:0 1px 3px #000}
+.port i{position:absolute;bottom:-5px;right:-6px;background:#0c0f13;border:1px solid var(--br);border-radius:9px;font:800 11px 'Nunito Sans';font-style:normal;padding:0 5px;color:#ffe9b0}
+.port.elite{box-shadow:0 0 0 3px #d8b050,0 0 12px #d8b050}
+.fbody{flex:1;min-width:0}
+.fname{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000}
+.bar{position:relative;height:15px;background:#07090b;border:1px solid #2c2a24;border-radius:3px;margin-top:3px;overflow:hidden}
+.bar i{position:absolute;inset:0;transform-origin:left;transition:transform .12s}
+.bar span{position:absolute;inset:0;text-align:center;font:800 11px/13px 'Nunito Sans';text-shadow:0 1px 2px #000;color:#fff}
+.bar.hp i{background:linear-gradient(#3fd04a,#1a7a22)}
+.bar.thp i{background:linear-gradient(#e04a3a,#8a1510)}
+.bar.thp.friend i{background:linear-gradient(#3fd04a,#1a7a22)}
+.bar.thp.neutral i{background:linear-gradient(#e0c83a,#8a7a10)}
+.bar.sm{height:9px}
+#combo{display:flex;gap:4px;margin-top:3px;height:8px}
+#combo b{width:14px;height:7px;border-radius:3px;background:#2a2418;border:1px solid #4a3c24}
+#combo b.on{background:#ff4a2a;border-color:#ffb08a;box-shadow:0 0 6px #ff4a2a}
+#tcast{margin-top:3px}
+#tcast i{background:linear-gradient(#ffcf4a,#a8740a)}
+#tAuras{display:flex;gap:2px;margin-top:3px}
+.aura{width:22px;height:22px;border-radius:4px;border:1px solid #000;position:relative;background-size:cover}
+.aura span{position:absolute;bottom:-1px;right:0;font:800 10px 'Nunito Sans';text-shadow:0 1px 2px #000,0 0 3px #000}
+#party{position:absolute;left:12px;top:92px;display:flex;flex-direction:column;gap:6px;width:200px}
+.pm{background:linear-gradient(#1b2028e8,#0e1116e8);border:1px solid var(--edge);border-radius:8px;padding:5px 7px;cursor:pointer}
+.pm.tgt{border-color:#ffd982}
+.pm .fname{font-size:12.5px}
+#buffs{position:absolute;right:226px;top:12px;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:320px}
+.buff{width:34px;height:34px;border-radius:6px;border:1px solid #000;position:relative;background-size:cover}
+.buff span{position:absolute;left:0;right:0;bottom:-15px;text-align:center;font:800 11px 'Nunito Sans';text-shadow:0 1px 2px #000}
+#mmW{position:absolute;right:12px;top:10px;width:200px;text-align:center}
+#zoneName{font:400 14px 'Marcellus SC';color:#f2dfae;text-shadow:0 1px 3px #000;background:linear-gradient(90deg,transparent,rgba(10,12,16,.85),transparent);padding:2px 0}
+#mm{width:190px;height:190px;border-radius:50%;border:3px solid var(--br);box-shadow:0 0 0 2px #1a140c,0 6px 18px rgba(0,0,0,.7);margin:4px auto 0;display:block}
+#clock{font:800 12px 'Nunito Sans';color:#e8dcc0;text-shadow:0 1px 2px #000;margin-top:2px}
+#onl{font-size:12px;color:#9fd8a0;text-shadow:0 1px 2px #000}
+#qt{position:absolute;right:14px;top:250px;width:250px;text-shadow:0 1px 3px #000,0 0 8px #000}
+#qt .qh{font:400 15px 'Marcellus SC';color:#ffd76a;margin-top:6px}
+#qt .qo{font-size:13px;color:#e9dfc9;padding-left:10px}
+#qt .qo.ok{color:#8aff8a}
+#bottom{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px}
+#castBar{width:300px;height:20px;margin-bottom:26px}
+#castBar i{background:linear-gradient(#ffd56a,#b8860b)}
+#bars{display:flex;flex-direction:column;gap:3px;background:linear-gradient(#1a1e25ee,#0c0e12ee);border:1px solid var(--edge);border-radius:10px;padding:5px 6px}
+.ab{display:flex;gap:3px}
+.slot{width:46px;height:46px;border-radius:7px;border:1px solid #4a3c24;background:#0a0c0f;position:relative;background-size:cover;background-position:center;overflow:hidden}
+.slot.empty{opacity:.55}
+.slot .kb{position:absolute;top:1px;right:3px;font:800 10px 'Nunito Sans';color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}
+.slot .ct{position:absolute;bottom:1px;right:3px;font:800 11px 'Nunito Sans';color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}
+.slot .cd{position:absolute;inset:0;background:conic-gradient(rgba(0,0,0,.72) var(--a,0deg),transparent 0)}
+.slot .cdt{position:absolute;inset:0;display:grid;place-items:center;font:800 15px 'Nunito Sans';color:#ffe9b0;text-shadow:0 1px 3px #000}
+.slot.nores::after{content:"";position:absolute;inset:0;background:rgba(40,60,160,.45)}
+.slot.far::after{content:"";position:absolute;inset:0;background:rgba(160,20,20,.45)}
+.slot.locked{filter:grayscale(1) brightness(.5)}
+.slot.flash{box-shadow:inset 0 0 0 2px #ffd982}
+#xp{width:100%;height:9px;background:#07090b;border:1px solid #2c2a24;border-radius:4px;overflow:hidden;position:relative}
+#xp i{position:absolute;inset:0;background:linear-gradient(#b06aff,#5a1a9a);transform-origin:left}
+#xp span{position:absolute;inset:-2px 0 0;font:800 9px/12px 'Nunito Sans';text-align:center;text-shadow:0 1px 2px #000}
+#menu{position:absolute;right:10px;bottom:10px;display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end;width:290px}
+#menu button{width:40px;height:40px;border-radius:7px;border:1px solid var(--edge);background:linear-gradient(#262b33,#12151a);font:400 15px 'Marcellus SC';color:#f0d79c;position:relative}
+#menu button:hover{border-color:var(--br)}
+#menu button.dot::after{content:"";position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:#ffcf3a;box-shadow:0 0 6px #ffcf3a}
+#chat{position:absolute;left:10px;bottom:10px;width:min(430px,36vw);display:flex;flex-direction:column}
+#chatTabs{display:flex;gap:3px}
+#chatTabs button{font:800 12px 'Nunito Sans';background:rgba(12,14,18,.75);border:1px solid #2a2418;border-bottom:0;border-radius:6px 6px 0 0;padding:3px 10px;color:#cdbf9f}
+#chatTabs button.sel{color:#ffe9b0;border-color:var(--br2)}
+#chatLog{height:170px;overflow-y:auto;background:rgba(8,10,13,.55);border:1px solid #2a2418;border-radius:0 6px 6px 6px;padding:4px 7px;font-size:13.5px;line-height:1.35;text-shadow:0 1px 2px #000;scrollbar-width:thin}
+#chatLog .m{overflow-wrap:anywhere}
+#chatLog .c-g{color:#ffd9a8}#chatLog .c-s{color:#fff}#chatLog .c-p{color:#8ab8ff}#chatLog .c-w{color:#ff8aff}#chatLog .c-sys{color:#ffe36a}#chatLog .c-e{color:#ff9a5a}#chatLog .c-loot{color:#c8f0c8}#chatLog .c-xp{color:#c8a8ff}
+#chatLog .nm{cursor:pointer;font-weight:800}
+#chatIn{margin-top:4px;width:100%;background:rgba(8,10,13,.9);font-size:15px;padding:6px 9px}
+#announce{position:absolute;top:10%;left:50%;transform:translateX(-50%);max-width:80vw;text-align:center;font:400 clamp(22px,3vw,34px)/1.2 'Marcellus SC';color:#ffd98a;text-shadow:0 2px 10px #000,0 0 20px #000;opacity:0}
+#announce.show{animation:zt 8s ease forwards}
+#evBanner{position:absolute;right:14px;top:232px;font:800 12.5px 'Nunito Sans';color:#8aff8a;text-shadow:0 1px 3px #000}
+#chatLog .c-ann{color:#ffb35a;font-weight:800}
+#err{position:absolute;top:16%;left:50%;transform:translateX(-50%);color:#ff5a3a;font:800 17px 'Nunito Sans';text-shadow:0 1px 3px #000;text-align:center;white-space:nowrap}
+#zoneText{position:absolute;top:20%;left:0;right:0;text-align:center;opacity:0}
+#zoneText.show{animation:zt 5s ease forwards}
+#zoneText .a{font:400 clamp(32px,5vw,60px)/1.05 'Marcellus SC';color:#f6e6c4;text-shadow:0 2px 14px #000,0 0 30px rgba(0,0,0,.8)}
+#zoneText .b{font-size:17px;color:#d9cba8;font-style:italic;text-shadow:0 1px 6px #000;margin-top:6px}
+@keyframes zt{0%{opacity:0;transform:translateY(8px)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
+#plates{position:absolute;inset:0;overflow:hidden}
+.plate{position:absolute;left:0;top:0;transform-origin:50% 100%;text-align:center;white-space:nowrap;will-change:transform}
+.plate .n{font:800 12.5px 'Nunito Sans';text-shadow:0 1px 2px #000,0 0 4px #000}
+.plate .t{font-size:11px;color:#d8ccb0;text-shadow:0 1px 2px #000}
+.plate .b{width:84px;height:6px;margin:2px auto 0;background:#07090b;border:1px solid #000;border-radius:2px;overflow:hidden}
+.plate .b i{display:block;height:100%;background:#d83a2a;transform-origin:left}
+.plate.sel .n{color:#fff!important;text-decoration:underline}
+.plate .mk{font:900 26px/1 'Marcellus SC';color:#ffd200;text-shadow:0 0 8px #000,0 2px 2px #000}
+.plate .mk.q{color:#ffd200}.plate .mk.g{color:#9a9a9a}
+#nums{position:absolute;inset:0;overflow:hidden}
+.fnum{position:absolute;left:0;top:0;font:900 20px 'Nunito Sans';color:#fff;text-shadow:0 2px 0 #000,0 0 5px #000;display:none;white-space:nowrap}
+.fnum.crit{color:#ffd23a;font-size:28px}.fnum.dot{color:#f0d8a8;font-size:16px}.fnum.hurt{color:#ff4a3a}.fnum.heal{color:#5aff6a}.fnum.miss{color:#bbb;font-size:15px}.fnum.xp{color:#c8a8ff;font-size:16px}
+#prompt{position:absolute;left:50%;top:calc(50% + 70px);transform:translateX(-50%);font:700 15px 'Nunito Sans';text-shadow:0 1px 3px #000,0 0 8px #000;white-space:nowrap}
+#death{position:absolute;left:50%;top:30%;transform:translateX(-50%);text-align:center;background:var(--pan);border:1px solid #6a2a1a;border-radius:10px;padding:18px 26px}
+#death h2{color:#ff7a5a;margin:0 0 10px}
+#hurt{position:absolute;inset:0;box-shadow:inset 0 0 160px rgba(200,0,0,.0);transition:box-shadow .3s}
+#cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,245,220,.8);box-shadow:0 0 3px #000}
+
+/* ---------- windows ---------- */
+.win{position:fixed;z-index:30;background:linear-gradient(#1a1f27f7,#0d1015f7);border:1px solid var(--br2);border-radius:12px;box-shadow:0 16px 60px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,220,150,.08);display:flex;flex-direction:column;max-height:calc(100vh - 40px)}
+.win>header{display:flex;align-items:center;gap:10px;padding:9px 12px 8px 16px;border-bottom:1px solid #2e2618;cursor:move}
+.win>header h2{margin:0;font-size:20px;color:#f0d79c;flex:1}
+.win>header .x{width:32px;height:32px;border-radius:7px;border:1px solid var(--edge);background:#1a1510;font-size:18px;line-height:1}
+.win>.body{padding:12px 16px 16px;overflow:auto}
+.tabs{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}
+.tabs button{padding:6px 12px;border-radius:7px;border:1px solid #2e2618;background:#13161b;font-weight:800;font-size:13px}
+.tabs button.sel{border-color:var(--br);color:#ffe9b0;background:#221c12}
+.grid{display:grid;grid-template-columns:repeat(6,46px);gap:4px}
+.doll{display:grid;grid-template-columns:52px 1fr 52px;gap:10px}
+.doll .col{display:flex;flex-direction:column;gap:6px}
+.stats{display:grid;grid-template-columns:1fr auto;gap:2px 14px;font-size:13.5px;align-content:start}
+.stats b{text-align:right;font-variant-numeric:tabular-nums}
+.stats .h{grid-column:1/-1;font:400 15px 'Marcellus SC';color:#e9d2a0;margin-top:6px;border-bottom:1px solid #2e2618}
+.list .it{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:7px;border:1px solid transparent;cursor:pointer}
+.list .it:hover{background:#1a1d23;border-color:#2e2618}
+.list .it.sel{background:#221c12;border-color:var(--br2)}
+.ico{width:36px;height:36px;border-radius:6px;border:1px solid #000;flex:none;background-size:cover}
+.mats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.mat{display:flex;gap:8px;align-items:center;background:#11141a;border:1px solid #22262e;border-radius:7px;padding:4px 6px;font-size:13px}
+#tip{position:fixed;z-index:80;pointer-events:none;max-width:320px;background:linear-gradient(#141920fa,#0b0d11fa);border:1px solid #5a4a2a;border-radius:8px;padding:9px 11px;font-size:13px;line-height:1.38;box-shadow:0 8px 30px rgba(0,0,0,.7)}
+#tip .tn{font-weight:800;font-size:15px}
+#tip .g{color:#1eff00}#tip .y{color:#ffd23a}#tip .r{color:#ff5a3a}#tip .w{color:#fff}#tip .d{color:#b8ae98}
+#tip hr{border:0;border-top:1px solid #2e2618;margin:6px 0}
+.talents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.branch{background:#0d1014;border:1px solid #2a2418;border-radius:10px;padding:8px}
+.branch h3{margin:0 0 6px;text-align:center;font-size:17px}
+.tier{display:flex;justify-content:center;gap:10px;margin:5px 0;position:relative}
+.tnode{width:44px;height:44px;border-radius:9px;border:2px solid #3a3020;position:relative;background-size:cover;cursor:pointer}
+.tnode.lock{filter:grayscale(1) brightness(.35)}
+.tnode.part{border-color:#4aff6a}.tnode.max{border-color:#ffd23a}
+.tnode span{position:absolute;right:-6px;bottom:-6px;background:#0b0d10;border:1px solid #5a4a2a;border-radius:6px;font:800 10px 'Nunito Sans';padding:0 3px}
+.tnode.cap{width:56px;height:56px;border-radius:50%}
+.tier .rq{position:absolute;left:2px;top:50%;transform:translateY(-50%);font:800 10px/1.15 'Nunito Sans';color:#8a7f68;text-align:left;width:46px}
+.tier .rq.ok{color:#6a8a5a}
+#ptCanvas{width:100%;height:100%;display:block;cursor:grab;background:radial-gradient(circle,#141a22,#07090c)}
+.recipe{display:flex;gap:8px;align-items:center;padding:5px 8px;border-radius:6px;cursor:pointer;font-weight:700}
+.recipe:hover{background:#1a1d23}.recipe.sel{background:#221c12;outline:1px solid var(--br2)}
+.d-o{color:#ff8040}.d-y{color:#ffff00}.d-g{color:#40c040}.d-x{color:#808080}
+.reag{display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 0}
+.qtext{font-size:14.5px;line-height:1.5;color:#e9dcc0;background:#e8dcc0;color:#2a1e10;border-radius:6px;padding:12px 14px;font-family:Georgia,serif}
+.qtext h3{margin:0 0 6px;color:#3a2410}
+.rew{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.rew .it{border:1px solid #8a7a5a;border-radius:6px;padding:4px 8px;background:#f4ecd8;display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:800}
+.rew .it.sel{outline:3px solid #c89a2a}
+.opt{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer;font-weight:700}
+.opt:hover{background:#1a1d23}
+.opt .mk{font:900 20px 'Marcellus SC';width:18px;text-align:center}
+#invite{position:absolute;left:50%;top:18%;transform:translateX(-50%);background:var(--pan2);border:1px solid var(--br);border-radius:10px;padding:14px 18px;text-align:center}
+#mapC{display:block;border-radius:8px;border:1px solid #2a2418;max-width:100%}
+.slider{display:grid;grid-template-columns:150px 1fr 50px;gap:10px;align-items:center;margin:8px 0}
+@media (max-width:900px){#tf{left:12px;top:86px}#party{top:160px}#qt{display:none}#chat{width:min(320px,60vw)}#chatLog{height:110px}.slot{width:38px;height:38px}.side{width:min(330px,44vw)}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+
+<div id="loading"><div class="box"><h1>Vaelmoor</h1><div id="loadBarW"><div id="loadBar"></div></div><div id="loadTxt" class="dim">Preparing the realm…</div></div></div>
+
+<!-- account -->
+<div id="acct" class="screen hidden">
+  <div class="logo">Vaelmoor</div>
+  <div class="acctBox"><h2 id="acctTitle">Create your account</h2><p id="acctRole"></p>
+    <label class="lab" for="acctName">Username</label>
+    <input id="acctName" maxlength="16" autocomplete="username" placeholder="3 to 16 letters or numbers" style="width:100%">
+    <div id="acctPassRow"><label class="lab" for="acctPass" style="display:block;margin-top:10px">Password</label><input id="acctPass" type="password" maxlength="64" autocomplete="current-password" style="width:100%"></div>
+    <div id="acctPass2Row"><label class="lab" for="acctPass2" style="display:block;margin-top:10px">Confirm password</label><input id="acctPass2" type="password" maxlength="64" autocomplete="new-password" style="width:100%"></div>
+    <button class="btn sm" id="acctForgot" style="margin-top:8px">Forgot password?</button>
+    <div id="acctErr" style="color:#ff8a6a;min-height:20px;margin-top:6px"></div>
+    <p class="dim" id="acctNote" style="font-size:13px"></p>
+    <div class="row"><button class="btn" id="acctBack">Back</button><button class="btn big" id="acctGo">Continue</button></div></div>
+</div>
+
+<!-- character select -->
+<div id="sel" class="screen hidden">
+  <div class="logo">Vaelmoor</div>
+  <div class="side r"><div id="acctBar"></div><h2>Your heroes</h2><div id="selList"></div><div id="selCloud" class="dim" style="font-size:12px;margin-top:8px"></div></div>
+  <div class="bottomBar"><button class="btn big" id="btnEnter">Enter world</button><button class="btn" id="btnNewChar">Create new hero</button><button class="btn red" id="btnDel">Delete</button></div>
+</div>
+
+<!-- character creation -->
+<div id="cc" class="screen hidden">
+  <div class="logo">Create your hero</div>
+  <div class="side l">
+    <div class="lab">Faction</div>
+    <div class="facTabs" id="ccFac"></div>
+    <div class="dim" id="ccFacDesc" style="font-size:13px"></div>
+    <div class="lab" style="margin-top:12px">Race</div>
+    <div class="cards" id="ccRace"></div>
+    <div class="desc" id="ccRaceDesc"></div>
+    <div class="lab">Class</div>
+    <div class="cards" id="ccClass"></div>
+    <div class="desc" id="ccClassDesc"></div>
+  </div>
+  <div class="side r">
+    <h2>Appearance</h2>
+    <div class="lab">Skin</div><div class="sw" id="ccSkin"></div>
+    <div class="lab">Hair colour</div><div class="sw" id="ccHair"></div>
+    <div class="lab">Hair style</div><div class="row"><button class="btn sm" id="ccHsP" aria-label="Previous hair style">◀</button><span id="ccHs" style="min-width:70px;text-align:center"></span><button class="btn sm" id="ccHsN" aria-label="Next hair style">▶</button></div>
+    <div class="lab">Build</div><div class="row"><button class="btn sm" id="ccB0">Broad</button><button class="btn sm" id="ccB1">Slender</button></div>
+    <div class="lab" style="margin-top:14px">Name</div>
+    <input id="ccName" maxlength="16" placeholder="Hero name" autocomplete="off" style="width:100%">
+    <div id="ccErr"></div>
+    <div class="desc" id="ccZone"></div>
+  </div>
+  <div class="bottomBar"><button class="btn" id="ccBack">Back</button><button class="btn big" id="ccGo">Create hero</button></div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="hurt"></div>
+  <div id="plates"></div>
+  <div id="nums"></div>
+  <div id="cross" class="hidden"></div>
+  <div class="frame pe" id="pf"><div class="port" id="pPort"></div><div class="fbody"><div class="fname" id="pName"></div><div class="bar hp" id="pHp"><i></i><span></span></div><div class="bar" id="pRes"><i></i><span></span></div><div id="combo" class="hidden"></div></div></div>
+  <div class="frame pe hidden" id="tf"><div class="port" id="tPort"></div><div class="fbody"><div class="fname" id="tName"></div><div class="bar thp" id="tHp"><i></i><span></span></div><div class="bar sm hidden" id="tcast"><i></i></div><div id="tAuras"></div></div></div>
+  <div id="party"></div>
+  <div id="buffs" class="pe"></div>
+  <div id="mmW"><div id="zoneName"></div><canvas id="mm" width="380" height="380" class="pe"></canvas><div id="clock"></div><div id="onl"></div></div>
+  <div id="qt"></div>
+  <div id="err"></div>
+  <div id="announce"></div>
+  <div id="evBanner" class="hidden"></div>
+  <div id="zoneText"><div class="a"></div><div class="b"></div></div>
+  <div id="prompt"></div>
+  <div id="bottom">
+    <div class="bar hidden" id="castBar"><i></i><span></span></div>
+    <div id="bars" class="pe"><div class="ab" id="ab1"></div><div class="ab" id="ab2"></div><div id="xp"><i></i><span></span></div></div>
+  </div>
+  <div id="menu" class="pe"></div>
+  <div id="chat" class="pe"><div id="chatTabs"></div><div id="chatLog"></div><input id="chatIn" maxlength="200" placeholder="Press Enter to chat. /s say, /p party, /w name, /invite name" autocomplete="off"></div>
+  <div id="death" class="pe hidden"><h2>You have died</h2><p class="dim">Your flasks remain. Other blessings are lost.</p><button class="btn big" id="btnRelease">Return to town</button></div>
+  <div id="invite" class="pe hidden"></div>
+</div>
+<div id="wins"></div>
+<div id="tip" class="hidden"></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"}}</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
