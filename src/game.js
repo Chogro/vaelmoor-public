@@ -1,7 +1,7 @@
 // The hero: stats, levels, items, bags, quests and saves
 import { G, emit, clamp, pick, ri, rr } from './util.js';
 import { CLASSES, RACES, ZONES, CREATURES, QUAL, SLOTS, SLOT_M, ARMOR_M, WEAPONS, PIECE, PREFIX, SUFFIX, MATS, CONSUM, PROFS, MAX_LEVEL, scale, xpNeed, mobXp } from './data.js';
-import { treeMods, addMods, pointsAt, talentTree } from './trees.js';
+import { treeMods, addMods, pointsAt, talentTree, PASSIVE_VERSION } from './trees.js';
 
 export let C = null;       // the playing character's saved state
 export const S = {};       // derived stats
@@ -70,7 +70,7 @@ export function newChar(o) {
   const c = {
     id: uid(), name: o.name, race: o.race, cls: o.cls, look: o.look, level: 1, xp: 0, gold: 0,
     zone: RACES[o.race].zone, pos: null, yaw: 0, hp: null, res: null,
-    equip: {}, bag: new Array(BAG_SIZE).fill(null), mats: {}, talents: {}, passives: [], profs: {}, quests: {}, buffs: [], bars: [],
+    equip: {}, bag: new Array(BAG_SIZE).fill(null), mats: {}, talents: {}, passives: [], passVer: PASSIVE_VERSION, profs: {}, quests: {}, buffs: [], bars: [],
     played: 0, created: Date.now(), t: Date.now(), v: 1,
   };
   const st = { cls: o.cls, ilvl: 1, q: 1 };
@@ -87,6 +87,8 @@ export function setChar(c) {
   if (!C.bag || C.bag.length !== BAG_SIZE) C.bag = Object.assign(new Array(BAG_SIZE).fill(null), C.bag || []);
   for (const k of ['mats', 'talents', 'profs', 'quests', 'equip']) C[k] = C[k] || {};
   C.passives = C.passives || []; C.buffs = C.buffs || []; C.bars = C.bars || [];
+  // a hero saved on an older passive tree layout gets every passive point back to spend again
+  if ((C.passVer || 1) !== PASSIVE_VERSION) { if (C.passives.length) G.passRefund = C.passives.length; C.passives = []; C.passVer = PASSIVE_VERSION; }
   recalc();
   if (C.hp == null) C.hp = S.maxHp;
   if (C.res == null) C.res = RES0();

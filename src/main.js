@@ -156,6 +156,7 @@ async function enterWorld(save) {
   zoneBanner(W.Z.name, `${W.Z.sub} · ${RACES[W.Z.race].name} lands`);
   sys(`Welcome to Vaelmoor, ${C.name}. Press Enter to chat, F to talk to townsfolk, and look for the gold ! above their heads.`);
   if (!Object.keys(C.quests).length) sys('Your first steps: speak with the Quartermaster and the Warden near the brazier.');
+  if (G.passRefund) { sys(`The passive tree has grown to 1,325 nodes. Your ${G.passRefund} passive points have been refunded: press P to spend them on a new build.`); G.passRefund = 0; }
   saveChar(true);
 }
 async function loadZone(zone) {

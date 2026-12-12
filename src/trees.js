@@ -99,38 +99,67 @@ export function canUntalent(tree, alloc, id) {
 }
 
 // ---------- passive tree ----------
+// The passive tree has 1325 nodes but every hero only ever gets 419 points (one per level, 2 to 420),
+// so no two builds need be alike: a hero takes about a third of the tree.
+// Bump PASSIVE_VERSION whenever the layout changes; heroes saved on an older layout get their points back.
+export const PASSIVE_VERSION = 2;
+export const PASSIVE_NODES = 1325;
 const SECT = [
-  { name: 'Power', col: '#ff7a4a', smalls: [['pri', 1]], notables: [['Overwhelming Force', { pri: 3, dmg: 1 }], ['Titan\'s Grip', { pri: 4 }], ['Raw Talent', { pri: 2.5, crd: 3 }]], key: ['Colossal Might', { pri: 12, speed: -3 }] },
-  { name: 'Vitality', col: '#6adf5a', smalls: [['sta', 1.2], ['hp', 0.8]], notables: [['Heart of Oak', { sta: 4 }], ['Iron Constitution', { hp: 3, armor: 2 }], ['Second Life', { sta: 2.5, leech: 0.5 }]], key: ['Unbreakable', { sta: 15, dmg: -3 }] },
-  { name: 'Precision', col: '#ffd24a', smalls: [['crit', 0.4], ['crd', 1.5]], notables: [['Eagle Eye', { crit: 1.5, crd: 3 }], ['Exploit Weakness', { crd: 6 }], ['Killer Instinct', { crit: 2 }]], key: ['Death\'s Edge', { crit: 6, sta: -4 }] },
-  { name: 'Celerity', col: '#5ad8ff', smalls: [['haste', 0.4], ['speed', 0.3], ['cdr', 0.3]], notables: [['Quicksilver', { haste: 1.5, speed: 1 }], ['Flowing Time', { cdr: 2, haste: 0.5 }], ['Windrunner', { speed: 2.5 }]], key: ['Timeless', { haste: 6, cdr: 4, armor: -6 }] },
-  { name: 'Warding', col: '#9a9aff', smalls: [['armor', 1.5], ['dodge', 0.3], ['resist', 0.3]], notables: [['Stone Hide', { armor: 6 }], ['Phantom Step', { dodge: 1.5 }], ['Aegis', { resist: 1.2, absorb: 4 }]], key: ['Bastion of Ages', { resist: 5, armor: 10, dmg: -4 }] },
-  { name: 'Spirit', col: '#e07aff', smalls: [['heal', 1], ['regen', 2], ['dot', 1.5], ['aoe', 1.5], ['leech', 0.12]], notables: [['Wellspring', { regen: 6, heal: 2 }], ['Lingering Fate', { dot: 5 }], ['Cascade', { aoe: 5, dmg: 1 }]], key: ['Soul Siphon', { leech: 3, heal: -5 }] },
+  { name: 'Power', col: '#ff7a4a', smalls: [['pri', 1]],
+    notables: [['Overwhelming Force', { pri: 3, dmg: 1 }], ['Titan\'s Grip', { pri: 4 }], ['Raw Talent', { pri: 2.5, crd: 3 }], ['Brute Strength', { pri: 3, armor: 2 }], ['Unstoppable Force', { pri: 2.5, speed: 1 }], ['Savage Might', { pri: 2, dmg: 2 }]],
+    keys: [['Colossal Might', { pri: 12, speed: -3 }], ['Berserker\'s Oath', { dmg: 10, resist: -4 }], ['Juggernaut', { pri: 8, armor: 8, haste: -4 }]] },
+  { name: 'Vitality', col: '#6adf5a', smalls: [['sta', 1.2], ['hp', 0.8]],
+    notables: [['Heart of Oak', { sta: 4 }], ['Iron Constitution', { hp: 3, armor: 2 }], ['Second Life', { sta: 2.5, leech: 0.5 }], ['Deep Roots', { sta: 3, regen: 3 }], ['Lifeblood', { hp: 4 }], ['Endurance', { sta: 3, resist: 0.5 }]],
+    keys: [['Unbreakable', { sta: 15, dmg: -3 }], ['Blood Pact', { hp: 10, leech: 1, heal: -6 }], ['Undying', { sta: 8, resist: 3, speed: -4 }]] },
+  { name: 'Precision', col: '#ffd24a', smalls: [['crit', 0.4], ['crd', 1.5]],
+    notables: [['Eagle Eye', { crit: 1.5, crd: 3 }], ['Exploit Weakness', { crd: 6 }], ['Killer Instinct', { crit: 2 }], ['Deadly Precision', { crit: 1.2, dmg: 1 }], ['Vital Strikes', { crd: 4, crit: 0.5 }], ['Hunter\'s Mark', { crit: 1, aoe: 2 }]],
+    keys: [['Death\'s Edge', { crit: 6, sta: -4 }], ['Perfect Aim', { crd: 25, crit: -3 }], ['Executioner\'s Creed', { crit: 3, crd: 10, hp: -5 }]] },
+  { name: 'Celerity', col: '#5ad8ff', smalls: [['haste', 0.4], ['speed', 0.3], ['cdr', 0.3]],
+    notables: [['Quicksilver', { haste: 1.5, speed: 1 }], ['Flowing Time', { cdr: 2, haste: 0.5 }], ['Windrunner', { speed: 2.5 }], ['Blur', { haste: 1, dodge: 0.6 }], ['Momentum', { speed: 1.5, dmg: 1 }], ['Rapid Recovery', { cdr: 2.5 }]],
+    keys: [['Timeless', { haste: 6, cdr: 4, armor: -6 }], ['Lightning Reflexes', { dodge: 6, haste: 3, sta: -5 }], ['Eternal Motion', { speed: 10, cdr: 6, pri: -4 }]] },
+  { name: 'Warding', col: '#9a9aff', smalls: [['armor', 1.5], ['dodge', 0.3], ['resist', 0.3]],
+    notables: [['Stone Hide', { armor: 6 }], ['Phantom Step', { dodge: 1.5 }], ['Aegis', { resist: 1.2, absorb: 4 }], ['Bulwark of Faith', { armor: 4, resist: 0.6 }], ['Evasive Footwork', { dodge: 1.2, speed: 0.6 }], ['Spell Ward', { absorb: 6 }]],
+    keys: [['Bastion of Ages', { resist: 5, armor: 10, dmg: -4 }], ['Iron Reflexes', { armor: 20, dodge: -5 }], ['Arcane Shell', { absorb: 25, hp: -6 }]] },
+  { name: 'Spirit', col: '#e07aff', smalls: [['heal', 1], ['regen', 2], ['dot', 1.5], ['aoe', 1.5], ['leech', 0.12]],
+    notables: [['Wellspring', { regen: 6, heal: 2 }], ['Lingering Fate', { dot: 5 }], ['Cascade', { aoe: 5, dmg: 1 }], ['Soul Harvest', { leech: 0.6, dmg: 1 }], ['Font of Life', { heal: 4, regen: 2 }], ['Spreading Rot', { dot: 3, aoe: 2 }]],
+    keys: [['Soul Siphon', { leech: 3, heal: -5 }], ['Eternal Bloom', { heal: 15, dmg: -5 }], ['Wildfire Heart', { aoe: 20, dot: 10, crit: -3 }]] },
 ];
-// ring sizes add up to exactly 419 nodes
-const RINGS = [12, 18, 26, 32, 38, 44, 50, 56, 64, 79];
+const RING_COUNT = 18, KEY_RINGS = [6, 12, 18];
+// ring sizes grow outward and add up to exactly PASSIVE_NODES
+function ringSizes() {
+  const c = []; for (let r = 1; r <= RING_COUNT; r++) c.push(Math.round(10 + 6.6 * r));
+  let diff = PASSIVE_NODES - c.reduce((a, b) => a + b, 0);
+  for (let r = RING_COUNT - 1; diff !== 0; r = r > 0 ? r - 1 : RING_COUNT - 1) { const k = Math.sign(diff); c[r] += k; diff -= k; }
+  return c;
+}
+const sectorOf = a => Math.floor(((a + Math.PI / 6) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) / (Math.PI / 3)) % 6;
+const localOf = a => ((a + Math.PI / 6) % (Math.PI / 3) + Math.PI / 3) % (Math.PI / 3) / (Math.PI / 3);
 let PT = null;
 export function passiveTree() {
   if (PT) return PT;
   const rng = mulberry32(4242);
   const nodes = [{ id: 0, x: 0, y: 0, r: 0, start: true, name: 'Wayfarer\'s Heart', mod: {}, adj: [] }];
   const rings = [[0]];
-  RINGS.forEach((cnt, ri) => {
+  ringSizes().forEach((cnt, ri) => {
     const r = ri + 1, R = 70 + r * 62, off = (ri % 2) * Math.PI / cnt + 0.08;
     const ids = [];
     for (let i = 0; i < cnt; i++) {
-      const a = off + i / cnt * Math.PI * 2;
-      const s = Math.floor(((a + Math.PI / 6) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) / (Math.PI / 3)) % 6;
-      const S = SECT[s];
+      const a = off + i / cnt * Math.PI * 2, s = sectorOf(a), S = SECT[s];
       const n = { id: nodes.length, ring: r, a, x: Math.cos(a) * R, y: Math.sin(a) * R, s, col: S.col, adj: [] };
-      // the middle of each sector on the outer ring is its keystone; notables sit every few nodes from ring 3 out
-      const local = ((a + Math.PI / 6) % (Math.PI / 3) + Math.PI / 3) % (Math.PI / 3) / (Math.PI / 3);
-      if (r === RINGS.length && Math.abs(local - 0.5) < 0.5 / cnt * 6 && !nodes.some(o => o.key && o.s === s)) { n.key = true; n.name = S.key[0]; n.mod = S.key[1]; }
-      else if (r >= 3 && (i + r) % 5 === 0) { const [nm, md] = S.notables[(i + r) % S.notables.length]; n.notable = true; n.name = nm; n.mod = md; }
+      // notables sit every few nodes from ring 3 out (keystones are placed below)
+      if (r >= 3 && (i + r) % 8 === 0) { const [nm, md] = S.notables[(i * 7 + r) % S.notables.length]; n.notable = true; n.name = nm; n.mod = md; }
       else { const [k, v] = S.smalls[Math.floor(rng() * S.smalls.length)]; n.mod = { [k]: v }; n.name = S.name; }
       nodes.push(n); ids.push(n.id);
     }
     rings.push(ids);
+  });
+  // three keystones per sector, at the middle of the sector on rings 6, 12 and 18
+  KEY_RINGS.forEach((r, k) => {
+    for (let s = 0; s < 6; s++) {
+      let best = null, bd = 9;
+      for (const id of rings[r]) { const n = nodes[id]; if (n.s !== s) continue; const d = Math.abs(localOf(n.a) - 0.5); if (d < bd) { bd = d; best = n; } }
+      if (best) { const [nm, md] = SECT[s].keys[k]; Object.assign(best, { key: true, notable: false, name: nm, mod: md }); }
+    }
   });
   const link = (a, b) => { if (a === b || nodes[a].adj.includes(b)) return; nodes[a].adj.push(b); nodes[b].adj.push(a); };
   for (const id of rings[1]) link(0, id);
@@ -138,7 +167,7 @@ export function passiveTree() {
     const ring = rings[r];
     for (let i = 0; i < ring.length; i++) {
       const n = nodes[ring[i]], m = nodes[ring[(i + 1) % ring.length]];
-      // walls between sectors on alternate rings make the tree branch instead of being a solid web
+      // walls between sectors on most rings, and gaps here and there, make the tree branch instead of being a solid web
       const wall = n.s !== m.s && r % 3 !== 0;
       if (!wall && !(r > 2 && (i % 7 === 3) && r % 2 === 1)) link(n.id, m.id);
       if (r > 1) {
@@ -149,7 +178,7 @@ export function passiveTree() {
     }
   }
   // join any island back to the nearest reachable node
-  for (let pass = 0; pass < 20; pass++) {
+  for (let pass = 0; pass < 60; pass++) {
     const seen = new Set([0]), q = [0];
     while (q.length) { const c = q.pop(); for (const a of nodes[c].adj) if (!seen.has(a)) { seen.add(a); q.push(a); } }
     const lost = nodes.find(n => !seen.has(n.id));
@@ -158,7 +187,7 @@ export function passiveTree() {
     for (const j of seen) { const o = nodes[j]; const d = (o.x - lost.x) ** 2 + (o.y - lost.y) ** 2; if (d < bd) { bd = d; best = j; } }
     link(lost.id, best);
   }
-  PT = { nodes, count: nodes.length - 1, sect: SECT };
+  PT = { nodes, count: nodes.length - 1, sect: SECT, outer: 70 + RING_COUNT * 62 };
   return PT;
 }
 export function canPassive(alloc, id) {

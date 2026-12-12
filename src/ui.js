@@ -583,7 +583,7 @@ function buildWindows() {
   });
   win('passive', 'Passive tree', 980, b => {
     b.style.padding = '0'; b.style.position = 'relative'; b.style.height = '100%';
-    b.innerHTML = `<canvas id="ptCanvas"></canvas><div style="position:absolute;left:12px;top:10px;pointer-events:none;text-shadow:0 1px 3px #000"><b style="color:#ffd76a">${passiveFree()}</b> points to spend · ${C.passives.length} of ${passiveTree().count} taken<br><span class="dim" style="font-size:12.5px">Shared by every class. Drag to pan, scroll to zoom. Click a glowing node to take it, right-click to refund.</span></div><button class="btn sm red" id="ptReset" style="position:absolute;right:12px;top:10px">Reset (${fmtMoney(C.level * 50)})</button>`;
+    b.innerHTML = `<canvas id="ptCanvas"></canvas><div style="position:absolute;left:12px;top:10px;max-width:calc(100% - 190px);pointer-events:none;text-shadow:0 1px 3px #000;background:rgba(10,12,16,.86);border:1px solid #2e2618;border-radius:8px;padding:6px 10px"><b style="color:#ffd76a">${passiveFree()}</b> points to spend · ${C.passives.length} of ${POINTS_TOTAL} points spent, on a tree of ${passiveTree().count.toLocaleString('en-US')} nodes<br><span class="dim" style="font-size:12.5px">Shared by every class. You will never have points for all of it, so choose your path. Drag to pan, scroll to zoom. Click a glowing node to take it, right-click to refund.</span></div><button class="btn sm red" id="ptReset" style="position:absolute;right:12px;top:10px">Reset (${fmtMoney(C.level * 50)})</button>`;
     setupPassive(b.querySelector('#ptCanvas'));
     $('ptReset').onclick = () => { const cost = C.level * 50; if (C.gold < cost) return emit('err', 'Not enough money.'); addGold(-cost); C.passives = []; recalc(); refresh('passive'); dots(); };
   }, { h: 720, top: '30px' });
@@ -814,7 +814,7 @@ function openLoot(e) {
 // ---------- passive tree canvas ----------
 function setupPassive(cv) {
   const pt = passiveTree(), taken = new Set(C.passives);
-  let zoom = 0.62, ox = 0, oy = 0, hover = null, dragging = false, moved = 0;
+  let zoom = 0.34, ox = 0, oy = 0, hover = null, dragging = false, moved = 0;
   const fit = () => { const r = cv.getBoundingClientRect(); cv.width = r.width * devicePixelRatio; cv.height = r.height * devicePixelRatio; draw(); };
   const toScreen = n => [cv.width / 2 + (n.x * zoom + ox) * devicePixelRatio, cv.height / 2 + (n.y * zoom + oy) * devicePixelRatio];
   function draw() {
@@ -840,7 +840,7 @@ function setupPassive(cv) {
     }
     // sector names
     x.font = `${16 * dpr}px Marcellus SC`; x.textAlign = 'center'; x.fillStyle = 'rgba(255,240,200,.55)';
-    pt.sect.forEach((s, i) => { const a = i * Math.PI / 3; const [sx, sy] = toScreen({ x: Math.cos(a) * 820, y: Math.sin(a) * 820 }); x.fillText(s.name, sx, sy); });
+    pt.sect.forEach((s, i) => { const a = i * Math.PI / 3; const [sx, sy] = toScreen({ x: Math.cos(a) * (pt.outer + 90), y: Math.sin(a) * (pt.outer + 90) }); x.fillText(s.name, sx, sy); });
   }
   const pick = ev => { const r = cv.getBoundingClientRect(); const mx = (ev.clientX - r.left - r.width / 2 - ox) / zoom, my = (ev.clientY - r.top - r.height / 2 - oy) / zoom; let best = null, bd = 1e9; for (const n of pt.nodes) { const d = (n.x - mx) ** 2 + (n.y - my) ** 2; if (d < bd) { bd = d; best = n; } } return Math.sqrt(bd) < (best && (best.key ? 26 : best.notable ? 20 : 14)) / Math.min(1, zoom) ? best : null; };
   cv.onmousedown = ev => { dragging = true; moved = 0; };
@@ -853,7 +853,7 @@ function setupPassive(cv) {
   addEventListener('mouseup', () => { dragging = false; });
   cv.onclick = ev => { if (moved > 4) return; const n = pick(ev); if (!n || n.start) return; if (passiveFree() > 0 && canPassive(taken, n.id)) { taken.add(n.id); C.passives = [...taken]; recalc(); sfx('click'); dots(); wins.passive.body.querySelector('b').textContent = passiveFree(); draw(); } else sfx('deny'); };
   cv.oncontextmenu = ev => { ev.preventDefault(); const n = pick(ev); if (!n) return; if (canUnpassive(taken, n.id)) { taken.delete(n.id); C.passives = [...taken]; recalc(); dots(); wins.passive.body.querySelector('b').textContent = passiveFree(); draw(); } else sfx('deny'); };
-  cv.onwheel = ev => { ev.preventDefault(); zoom = clamp(zoom * (ev.deltaY < 0 ? 1.12 : 0.89), 0.18, 2.2); draw(); };
+  cv.onwheel = ev => { ev.preventDefault(); zoom = clamp(zoom * (ev.deltaY < 0 ? 1.12 : 0.89), 0.1, 2.2); draw(); };
   cv.onmouseleave = () => { hover = null; hideTip(); draw(); };
   requestAnimationFrame(fit);
 }
