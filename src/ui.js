@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G, on, emit, esc, clamp } from './util.js';
 import { CLASSES, RACES, FACTIONS, ZONES, ZONE_IDS, RES, QUAL, SLOTS, SLOT_NAME, WEAPONS, MATS, CONSUM, PROFS, RECIPES, PRIMARY_PROF_MAX, CREATURES, zoneFaction, hostileFactions, xpNeed, MAX_LEVEL, scale } from './data.js';
 import { C, S, recalc, equipFromBag, unequip, addGold, addItem, addMat, fmtMoney, countCon, zoneQuests, questAvailable, questReady, acceptQuest, completeQuest, questChoices, questRewardXp, questRewardGold, questProgress, questById, talentFree, passiveFree, learnProf, unlearnProf, skillUp, makeItem, canWearType, itemStatFor, primaryProfs, BAG_SIZE } from './game.js';
-import { hasUnlock, talentTree, passiveTree, canTalent, canUntalent, canPassive, canUnpassive, modText, branchSpent, tierReq, POINTS_TOTAL } from './trees.js';
+import { hasUnlock, talentTree, passiveTree, canTalent, canUntalent, canPassive, canUnpassive, passivePath, passiveEffect, modText, branchSpent, tierReq, POINTS_TOTAL, PASSIVE_TOTAL } from './trees.js';
 import { useAbility, useConsumable, setTarget, takeLoot, lootLeft, releaseSpirit, abilityDef, inCombat, cds, ui as cui, dist, enemies, npcs } from './combat.js';
 import { interactWith, nearestInteract } from './player.js';
 import { sendChat, sendEmote, invite, acceptInvite, leaveParty, kick, isLeader, inParty, findPeer, net } from './net.js';
@@ -225,7 +225,7 @@ function bindEvents() {
   on('err', t => { $('err').textContent = t; errT = 2; });
   on('xp', (n, why) => { if (n > 0 && G.me) chatLine('c-xp', `You gain ${n} experience${why === 'quest' ? ' from the quest' : ''}.`, 'sys'); });
   on('level', L => {
-    sys(`Congratulations, you have reached level ${L}! You gained a talent point and a passive point.`); sfx('level');
+    sys(`Congratulations, you have reached level ${L}! You gained a talent point and two passive points.`); sfx('level');
     for (const a of CLASSES[C.cls].abil) if (a.lvl === L) { sys(`You have learned a new ability: ${a.name}.`); if (!C.bars.some(b => b && b.a === a.id)) { const i = C.bars.findIndex((b, k) => !b && k < 10); if (i >= 0) C.bars[i] = { a: a.id }; } }
     renderBars(); dots();
   });
@@ -584,7 +584,7 @@ function buildWindows() {
   });
   win('passive', 'Passive tree', 980, b => {
     b.style.padding = '0'; b.style.position = 'relative'; b.style.height = '100%';
-    b.innerHTML = `<canvas id="ptCanvas"></canvas><div style="position:absolute;left:12px;top:10px;max-width:calc(100% - 190px);pointer-events:none;text-shadow:0 1px 3px #000;background:rgba(10,12,16,.86);border:1px solid #2e2618;border-radius:8px;padding:6px 10px"><b style="color:#ffd76a">${passiveFree()}</b> points to spend · ${C.passives.length} of ${POINTS_TOTAL} points spent, on a tree of ${passiveTree().count.toLocaleString('en-US')} nodes<br><span class="dim" style="font-size:12.5px">Shared by every class. You will never have points for all of it, so choose your path. Drag to pan, scroll to zoom. Click a glowing node to take it, right-click to refund.</span></div><button class="btn sm red" id="ptReset" style="position:absolute;right:12px;top:10px">Reset (${fmtMoney(C.level * 50)})</button>`;
+    b.innerHTML = `<canvas id="ptCanvas"></canvas><div style="position:absolute;left:12px;top:10px;max-width:calc(100% - 190px);pointer-events:none;text-shadow:0 1px 3px #000;background:rgba(10,12,16,.86);border:1px solid #2e2618;border-radius:8px;padding:6px 10px"><div id="ptHead"></div><span class="dim" style="font-size:12.5px">Shared by every class, but the <b style="color:${CLASSES[C.cls].col}">diamond</b> Attuned shrines give each class its own power. Hover a node to see its path and cost; click to take the whole path; right-click to refund. Drag to pan, scroll to zoom.</span><div class="row" style="margin-top:6px;pointer-events:auto"><input id="ptSearch" placeholder="Search: crit, leech, Flurry…" style="width:200px;font-size:14px;padding:4px 8px" autocomplete="off"><span id="ptCount" class="dim" style="font-size:12.5px"></span><button class="btn sm" id="ptCenter">Center</button></div></div><button class="btn sm red" id="ptReset" style="position:absolute;right:12px;top:10px">Reset (${fmtMoney(C.level * 50)})</button>`;
     setupPassive(b.querySelector('#ptCanvas'));
     $('ptReset').onclick = () => { const cost = C.level * 50; if (C.gold < cost) return emit('err', 'Not enough money.'); addGold(-cost); C.passives = []; recalc(); refresh('passive'); dots(); };
   }, { h: 720, top: '30px' });
@@ -814,48 +814,112 @@ function openLoot(e) {
 
 // ---------- passive tree canvas ----------
 function setupPassive(cv) {
-  const pt = passiveTree(), taken = new Set(C.passives);
-  let zoom = 0.34, ox = 0, oy = 0, hover = null, dragging = false, moved = 0;
-  const fit = () => { const r = cv.getBoundingClientRect(); cv.width = r.width * devicePixelRatio; cv.height = r.height * devicePixelRatio; draw(); };
-  const toScreen = n => [cv.width / 2 + (n.x * zoom + ox) * devicePixelRatio, cv.height / 2 + (n.y * zoom + oy) * devicePixelRatio];
+  const pt = passiveTree(), taken = new Set(C.passives), K = CLASSES[C.cls];
+  let zoom = 0.3, ox = 0, oy = 0, hover = null, dragging = false, moved = 0, path = [], query = '', hits = new Set();
+  const dpr = devicePixelRatio || 1;
+  const fit = () => { const r = cv.getBoundingClientRect(); cv.width = r.width * dpr; cv.height = r.height * dpr; draw(); };
+  const sx = n => cv.width / 2 + (n.x * zoom + ox) * dpr, sy = n => cv.height / 2 + (n.y * zoom + oy) * dpr;
+  const effect = n => passiveEffect(n, C.cls);
+  const head = () => { const h = $('ptHead'); if (h) h.innerHTML = `<b style="color:#ffd76a">${passiveFree()}</b> points to spend · ${C.passives.length} of ${PASSIVE_TOTAL} spent · ${pt.count.toLocaleString('en-US')} nodes`; };
   function draw() {
-    const x = cv.getContext('2d'), dpr = devicePixelRatio;
-    x.clearRect(0, 0, cv.width, cv.height);
-    x.lineWidth = 3 * dpr * zoom;
-    for (const n of pt.nodes) for (const a of n.adj) if (a > n.id) {
-      const m = pt.nodes[a], [x1, y1] = toScreen(n), [x2, y2] = toScreen(m);
-      const both = (taken.has(n.id) || n.start) && (taken.has(a) || m.start);
-      x.strokeStyle = both ? '#e8c060' : '#3a3428'; x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke();
-    }
+    const x = cv.getContext('2d'), W = cv.width, H = cv.height, pad = 40 * dpr;
+    x.clearRect(0, 0, W, H);
+    const pos = new Float32Array(pt.nodes.length * 2);
+    for (const n of pt.nodes) { pos[n.id * 2] = sx(n); pos[n.id * 2 + 1] = sy(n); }
+    const vis = id => { const px = pos[id * 2], py = pos[id * 2 + 1]; return px > -pad && py > -pad && px < W + pad && py < H + pad; };
+    const onP = new Set(path);
+    // roads: one batched stroke per style instead of one per line
+    const lines = (test, col, w) => {
+      x.beginPath();
+      for (const n of pt.nodes) for (const a of n.adj) if (a > n.id && (vis(n.id) || vis(a)) && test(n.id, a)) { x.moveTo(pos[n.id * 2], pos[n.id * 2 + 1]); x.lineTo(pos[a * 2], pos[a * 2 + 1]); }
+      x.strokeStyle = col; x.lineWidth = w; x.stroke();
+    };
+    const has = id => id === 0 || taken.has(id);
+    lines((a, b) => !(has(a) && has(b)), '#3a3428', Math.max(1, 2.5 * zoom) * dpr);
+    if (path.length) lines((a, b) => (onP.has(a) || has(a)) && (onP.has(b) || has(b)) && (onP.has(a) || onP.has(b)), 'rgba(140,220,255,.9)', Math.max(1.5, 3.5 * zoom) * dpr);
+    lines((a, b) => has(a) && has(b), '#e8c060', Math.max(1.5, 3.5 * zoom) * dpr);
+    // nodes
+    const tiny = zoom < 0.16, free = passiveFree();
     for (const n of pt.nodes) {
-      const [sx, sy] = toScreen(n);
-      if (sx < -40 || sy < -40 || sx > cv.width + 40 || sy > cv.height + 40) continue;
-      const r = (n.start ? 22 : n.key ? 18 : n.notable ? 13 : 7) * dpr * Math.max(zoom, 0.45);
-      const on = taken.has(n.id) || n.start, can = !on && canPassive(taken, n.id) && passiveFree() > 0;
-      x.beginPath(); x.arc(sx, sy, r, 0, 7);
-      x.fillStyle = on ? n.col || '#e8c060' : can ? '#2a2418' : '#14161a'; x.fill();
-      x.lineWidth = (n.key ? 4 : 2) * dpr; x.strokeStyle = on ? '#fff3c8' : can ? '#ffd76a' : n.notable || n.key ? (n.col || '#8a7a5a') : '#4a4030';
-      if (can) { x.shadowColor = '#ffd76a'; x.shadowBlur = 10 * dpr; }
-      x.stroke(); x.shadowBlur = 0;
-      if (hover === n) { x.lineWidth = 3 * dpr; x.strokeStyle = '#fff'; x.beginPath(); x.arc(sx, sy, r + 4 * dpr, 0, 7); x.stroke(); }
+      if (!vis(n.id)) continue;
+      const px = pos[n.id * 2], py = pos[n.id * 2 + 1], on = has(n.id);
+      const big = n.start || n.key || n.notable || n.attune !== undefined;
+      if (tiny && !big && !on && !hits.has(n.id) && !onP.has(n.id)) { x.fillStyle = '#4a4030'; x.fillRect(px - dpr, py - dpr, 2 * dpr, 2 * dpr); continue; }
+      const r = (n.start ? 22 : n.key ? 19 : n.attune !== undefined ? 14 : n.notable ? 12 : 6.5) * dpr * Math.max(zoom, n.key || n.attune !== undefined ? 0.5 : 0.4);
+      const can = !on && free > 0 && canPassive(taken, n.id);
+      const col = n.attune !== undefined ? K.col : n.col || '#e8c060';
+      x.beginPath();
+      if (n.attune !== undefined) { x.moveTo(px, py - r); x.lineTo(px + r, py); x.lineTo(px, py + r); x.lineTo(px - r, py); x.closePath(); }
+      else x.arc(px, py, r, 0, 7);
+      x.fillStyle = on ? col : onP.has(n.id) ? '#1d3a48' : '#14161a'; x.fill();
+      x.lineWidth = (n.key ? 3.5 : n.attune !== undefined ? 3 : 1.6) * dpr;
+      x.strokeStyle = on ? '#fff3c8' : onP.has(n.id) ? '#8ad8ff' : can ? '#ffd76a' : n.notable || n.key || n.attune !== undefined ? col : '#4a4030';
+      x.stroke();
+      if (hits.has(n.id)) { x.lineWidth = 2.5 * dpr; x.strokeStyle = '#7aff7a'; x.beginPath(); x.arc(px, py, r + 5 * dpr, 0, 7); x.stroke(); }
+      if (hover === n) { x.lineWidth = 2.5 * dpr; x.strokeStyle = '#fff'; x.beginPath(); x.arc(px, py, r + 4 * dpr, 0, 7); x.stroke(); }
     }
-    // sector names
-    x.font = `${16 * dpr}px Marcellus SC`; x.textAlign = 'center'; x.fillStyle = 'rgba(255,240,200,.55)';
-    pt.sect.forEach((s, i) => { const a = i * Math.PI / 3; const [sx, sy] = toScreen({ x: Math.cos(a) * (pt.outer + 90), y: Math.sin(a) * (pt.outer + 90) }); x.fillText(s.name, sx, sy); });
+    // section names
+    x.font = `${Math.max(12, 30 * zoom) * dpr}px Marcellus SC`; x.textAlign = 'center'; x.fillStyle = 'rgba(255,240,200,.5)';
+    pt.sect.forEach((s, i) => { const a = i * Math.PI / 3; for (const k of [0.32, 0.75]) x.fillText(s.name, sx({ x: Math.cos(a) * pt.outer * k, y: 0 }), sy({ x: 0, y: Math.sin(a) * pt.outer * k })); });
   }
-  const pick = ev => { const r = cv.getBoundingClientRect(); const mx = (ev.clientX - r.left - r.width / 2 - ox) / zoom, my = (ev.clientY - r.top - r.height / 2 - oy) / zoom; let best = null, bd = 1e9; for (const n of pt.nodes) { const d = (n.x - mx) ** 2 + (n.y - my) ** 2; if (d < bd) { bd = d; best = n; } } return Math.sqrt(bd) < (best && (best.key ? 26 : best.notable ? 20 : 14)) / Math.min(1, zoom) ? best : null; };
-  cv.onmousedown = ev => { dragging = true; moved = 0; };
+  const pick = ev => {
+    const r = cv.getBoundingClientRect(), mx = (ev.clientX - r.left - r.width / 2 - ox) / zoom, my = (ev.clientY - r.top - r.height / 2 - oy) / zoom;
+    let best = null, bd = 1e18;
+    for (const n of pt.nodes) { const d = (n.x - mx) ** 2 + (n.y - my) ** 2; if (d < bd) { bd = d; best = n; } }
+    const reach = (best && (best.key ? 26 : best.notable || best.attune !== undefined ? 20 : 13)) / Math.min(1, zoom);
+    return Math.sqrt(bd) < Math.max(reach, 8 / zoom) ? best : null;
+  };
+  const tipFor = n => {
+    if (n.start) return `<div class="tn" style="color:#e8c060">${esc(n.name)}</div><div class="d">Every path begins here.</div>`;
+    const e = effect(n), on = taken.has(n.id);
+    let h = `<div class="tn" style="color:${n.attune !== undefined ? K.col : n.col || '#e8c060'}">${esc(e.name)}${n.key ? ' <span class="y">(Keystone)</span>' : n.notable ? ' <span class="y">(Notable)</span>' : ''}</div>`;
+    if (n.attune !== undefined) h += `<div class="y">Attuned to the ${esc(K.name)}: every class finds a different power here.</div>`;
+    h += `<div class="g">${modText(e.mod, 1, k => abilityDef(k)?.name || k)}</div>`;
+    if (on) h += `<div class="d">Taken. Right-click to refund.</div>`;
+    else if (path.length) h += `<div class="${path.length <= passiveFree() ? 'w' : 'r'}">Costs ${path.length} point${path.length > 1 ? 's' : ''} to reach (you have ${passiveFree()}). Click to take the whole path.</div>`;
+    return h;
+  };
+  cv.onmousedown = () => { dragging = true; moved = 0; };
   cv.onmousemove = ev => {
     if (dragging && (ev.buttons & 1)) { ox += ev.movementX; oy += ev.movementY; moved += Math.abs(ev.movementX) + Math.abs(ev.movementY); draw(); return; }
     const n = pick(ev);
-    if (n !== hover) { hover = n; draw(); if (n) showTip(`<div class="tn" style="color:${n.col || '#e8c060'}">${esc(n.name)}${n.key ? ' <span class="y">(Keystone)</span>' : n.notable ? ' <span class="y">(Notable)</span>' : ''}</div>${n.start ? '<div class="d">Every path begins here.</div>' : `<div class="g">${modText(n.mod)}</div><div class="d">${taken.has(n.id) ? 'Taken. Right-click to refund.' : canPassive(taken, n.id) ? 'Click to take.' : 'Take a connected node first.'}</div>`}`, ev); else hideTip(); }
-    else moveTip(ev);
+    if (n !== hover) {
+      hover = n; path = n && !n.start && !taken.has(n.id) ? passivePath(taken, n.id) : [];
+      draw(); if (n) showTip(tipFor(n), ev); else hideTip();
+    } else moveTip(ev);
   };
   addEventListener('mouseup', () => { dragging = false; });
-  cv.onclick = ev => { if (moved > 4) return; const n = pick(ev); if (!n || n.start) return; if (passiveFree() > 0 && canPassive(taken, n.id)) { taken.add(n.id); C.passives = [...taken]; recalc(); sfx('click'); dots(); wins.passive.body.querySelector('b').textContent = passiveFree(); draw(); } else sfx('deny'); };
-  cv.oncontextmenu = ev => { ev.preventDefault(); const n = pick(ev); if (!n) return; if (canUnpassive(taken, n.id)) { taken.delete(n.id); C.passives = [...taken]; recalc(); dots(); wins.passive.body.querySelector('b').textContent = passiveFree(); draw(); } else sfx('deny'); };
-  cv.onwheel = ev => { ev.preventDefault(); zoom = clamp(zoom * (ev.deltaY < 0 ? 1.12 : 0.89), 0.1, 2.2); draw(); };
-  cv.onmouseleave = () => { hover = null; hideTip(); draw(); };
+  const changed = () => { C.passives = [...taken]; recalc(); dots(); head(); path = hover && !taken.has(hover.id) ? passivePath(taken, hover.id) : []; draw(); if (hover) showTip(tipFor(hover), { clientX: lastX, clientY: lastY }); };
+  let lastX = 0, lastY = 0; cv.addEventListener('mousemove', ev => { lastX = ev.clientX; lastY = ev.clientY; });
+  cv.onclick = ev => {
+    if (moved > 4) return;
+    const n = pick(ev); if (!n || n.start || taken.has(n.id)) return;
+    const p = passivePath(taken, n.id);
+    if (!p.length) return sfx('deny');
+    if (p.length > passiveFree()) { emit('err', `That needs ${p.length} points; you have ${passiveFree()}.`); return sfx('deny'); }
+    for (const id of p) taken.add(id);
+    sfx('click'); changed();
+  };
+  cv.oncontextmenu = ev => { ev.preventDefault(); const n = pick(ev); if (!n) return; if (canUnpassive(taken, n.id)) { taken.delete(n.id); changed(); } else sfx('deny'); };
+  cv.onwheel = ev => {
+    ev.preventDefault();
+    const r = cv.getBoundingClientRect(), mx = ev.clientX - r.left - r.width / 2, my = ev.clientY - r.top - r.height / 2;
+    const z2 = clamp(zoom * (ev.deltaY < 0 ? 1.15 : 0.87), 0.05, 2.2);
+    ox = mx - (mx - ox) * z2 / zoom; oy = my - (my - oy) * z2 / zoom; zoom = z2; // zoom toward the mouse
+    draw();
+  };
+  cv.onmouseleave = () => { hover = null; path = []; hideTip(); draw(); };
+  // search: match names and effects (as this class sees them)
+  const search = $('ptSearch'), count = $('ptCount');
+  search.oninput = () => {
+    query = search.value.trim().toLowerCase(); hits = new Set();
+    if (query.length >= 2) for (const n of pt.nodes) { if (n.start) continue; const e = effect(n); if (e.name.toLowerCase().includes(query) || modText(e.mod, 1, k => abilityDef(k)?.name || k).toLowerCase().includes(query)) hits.add(n.id); }
+    count.textContent = query.length >= 2 ? `${hits.size} match${hits.size === 1 ? '' : 'es'}` : '';
+    draw();
+  };
+  search.onkeydown = ev => ev.stopPropagation();
+  $('ptCenter').onclick = () => { zoom = 0.3; ox = 0; oy = 0; draw(); };
+  head();
   requestAnimationFrame(fit);
 }
 

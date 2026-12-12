@@ -1,7 +1,7 @@
 // The hero: stats, levels, items, bags, quests and saves
 import { G, emit, clamp, pick, ri, rr } from './util.js';
 import { CLASSES, RACES, ZONES, CREATURES, QUAL, SLOTS, SLOT_M, ARMOR_M, WEAPONS, PIECE, PREFIX, SUFFIX, MATS, CONSUM, PROFS, MAX_LEVEL, scale, xpNeed, mobXp } from './data.js';
-import { treeMods, addMods, pointsAt, talentTree, PASSIVE_VERSION } from './trees.js';
+import { treeMods, addMods, pointsAt, passivePointsAt, talentTree, PASSIVE_VERSION } from './trees.js';
 
 export let C = null;       // the playing character's saved state
 export const S = {};       // derived stats
@@ -148,7 +148,7 @@ export const abilMod = id => (S.mods && S.mods['a.' + id] || 0) / 100;
 
 // ---------- experience ----------
 export const talentFree = () => pointsAt(C.level) - Object.values(C.talents).reduce((a, b) => a + b, 0);
-export const passiveFree = () => pointsAt(C.level) - C.passives.length;
+export const passiveFree = () => passivePointsAt(C.level) - C.passives.length; // two passive points per level
 export function gainXp(n, why) {
   if (C.level >= MAX_LEVEL) return;
   if (G.world && G.world.until > Date.now() && n > 0) n *= G.world.xp || 1;
