@@ -45,7 +45,7 @@ export function initLobby(r) {
 function setTint(fac) { const c = FACTIONS[fac]?.col || '#5b9bff'; lobby.glow.material.color.set(c); lobby.rim.color.set(c).lerp(new THREE.Color('#ffffff'), 0.3); }
 function showModel(look, gear, weapons, cls) {
   if (lobby.model) lobby.scene.remove(lobby.model.root);
-  const P = buildCharacter(look, gear, weapons); lobby.model = P; lobby.scene.add(P.root);
+  const P = buildCharacter({ ...look, mask: !!CLASSES[cls]?.mask }, gear, weapons); lobby.model = P; lobby.scene.add(P.root);
   lobby.cls = cls; lobby.flourish = 0.8;
   // frame shorter and taller races alike
   const h = RACES[look.race].body.h;

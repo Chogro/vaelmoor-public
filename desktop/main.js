@@ -120,6 +120,7 @@ function createWindow() {
             for (let i = 0; i < 40 && $('acct').classList.contains('hidden'); i++) await wait(250);
             $('acctName').value = '${process.env.VM_NAME || 'AppTester'}'; $('acctPass').value = 'apptest-pass1'; $('acctPass2').value = 'apptest-pass1'; $('acctGo').click();
             for (let i = 0; i < 40 && $('cc').classList.contains('hidden'); i++) await wait(250);
+            if ('${process.env.VM_CLASS || ''}') document.querySelector('#ccClass [data-c=${process.env.VM_CLASS || 'x'}]').click();
             $('ccName').value = '${process.env.VM_NAME || 'Apphero'}'; $('ccGo').click();
             for (let i = 0; i < 80 && window.__v && window.__v.G.mode !== 'world'; i++) await wait(250);
             window.__v.G.todOverride = 0.4;
@@ -131,7 +132,7 @@ function createWindow() {
           await new Promise((r) => setTimeout(r, 4000));
         }
         const report = await win.webContents.executeJavaScript(
-          "JSON.stringify({ mode: window.__v && window.__v.G.mode, desktop: !!window.vmDesktop, admin: window.__v && window.__v.G.isAdmin, edition: window.vmDesktop && window.vmDesktop.edition, role: window.vmRoom && window.vmRoom.role(), online: window.__v && window.__v.G.netState && window.__v.G.netState.online.map(o => o.name + (o.gm ? ' [GM]' : '')), chat: [...document.querySelectorAll('#chatLog .m')].slice(-3).map(e => e.textContent), classes: [...document.querySelectorAll('#ccClass .card b')].map(b => b.textContent), net: window.__v && window.__v.G.netState && window.__v.G.netState.state, zone: (document.getElementById('zoneName') || {}).textContent })").catch((e) => String(e));
+          "JSON.stringify({ test: window.__testOut, mode: window.__v && window.__v.G.mode, desktop: !!window.vmDesktop, admin: window.__v && window.__v.G.isAdmin, edition: window.vmDesktop && window.vmDesktop.edition, role: window.vmRoom && window.vmRoom.role(), online: window.__v && window.__v.G.netState && window.__v.G.netState.online.map(o => o.name + (o.gm ? ' [GM]' : '')), chat: [...document.querySelectorAll('#chatLog .m')].slice(-3).map(e => e.textContent), classes: [...document.querySelectorAll('#ccClass .card b')].map(b => b.textContent), net: window.__v && window.__v.G.netState && window.__v.G.netState.state, zone: (document.getElementById('zoneName') || {}).textContent })").catch((e) => String(e));
         console.log('VM_REPORT', report);
         const img = await win.webContents.capturePage();
         fs.writeFileSync(process.env.VM_SHOT, img.toPNG());

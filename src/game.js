@@ -25,8 +25,8 @@ export function makeItem(slot, opt = {}) {
   const ilvl = Math.max(1, opt.ilvl || 1), q = opt.q ?? 2, cls = opt.cls;
   let type = opt.type;
   if (!type) {
-    if (slot === 'main') type = cls ? pick(CLASSES[cls].weapons) : pick(['sword', 'axe', 'mace', 'dagger', 'staff', 'bow']);
-    else if (slot === 'off') type = cls && CLASSES[cls].off.length ? pick(CLASSES[cls].off) : pick(['shield', 'tome']);
+    if (slot === 'main') type = cls ? pick(CLASSES[cls].weapons) : pick(['sword', 'axe', 'mace', 'dagger', 'staff', 'bow', 'fist']);
+    else if (slot === 'off') type = cls && CLASSES[cls].off.length ? pick(CLASSES[cls].off) : pick(['shield', 'tome', 'fist']);
     else if (slot === 'neck' || slot === 'ring') type = 'jewel';
     else type = cls ? CLASSES[cls].armor : pick(ARMOR_ORDER);
   }

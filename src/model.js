@@ -113,6 +113,13 @@ export function weaponMesh(type, col = '#c8c8d0', q = 2) {
     mesh(new THREE.TorusGeometry(0.262, 0.018, 12, 80).scale(0.85, 1.12, 1), gold, g, 0, 0, 0.02);
     mesh(new THREE.SphereGeometry(0.065, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), gold, g, 0, 0, 0.055);
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; mesh(ballGeo(0.012), gold, g, Math.cos(a) * 0.2, Math.sin(a) * 0.24, 0.045); }
+  } else if (type === 'fist') {
+    // a cestus: a padded wrap around the hand with a metal knuckle plate and studs
+    mesh(rbox(0.11, 0.12, 0.075, 0.025), gearMat('leather', '#4a2e1a'), g, 0, -0.05, 0);
+    mesh(rbox(0.12, 0.045, 0.09, 0.014), metal, g, 0, -0.1, 0.008);
+    for (let i = 0; i < 4; i++) { const c = mesh(new THREE.ConeGeometry(0.013, 0.042, 12), gold, g, -0.042 + i * 0.028, -0.115, 0.04); c.rotation.x = Math.PI / 2 + 0.25; }
+    mesh(new THREE.TorusGeometry(0.05, 0.01, 8, 28).rotateX(Math.PI / 2), gold, g, 0, 0.012, 0);
+    mesh(new THREE.TorusGeometry(0.05, 0.008, 8, 28).rotateX(Math.PI / 2), gold, g, 0, -0.035, 0);
   } else if (type === 'tome') {
     mesh(rbox(0.2, 0.26, 0.065, 0.012), gearMat('leather', col), g);
     mesh(rbox(0.19, 0.245, 0.05, 0.006), gearMat('cloth', '#f0e6d0'), g, 0.008, 0, 0);
@@ -169,6 +176,11 @@ export function buildCharacter(look, gear = {}, weapons = {}) {
     if (style === 1) mesh(rbox(0.22, 0.3, 0.07, 0.03), hairM, P.hairG, 0, -0.11, -0.085);
     if (style === 2) { const t = mesh(limbGeo(0.035, 0.02, 0.28), hairM, P.hairG, 0, 0.03, -0.12); t.rotation.x = 0.5; }
     if (style === 3) { cap.visible = false; mesh(new THREE.BoxGeometry(0.035, 0.09, 0.24), hairM, P.hairG, 0, 0.11, -0.01); }
+  }
+  if (look.mask) { // the Plague Doctor's beaked mask and round lenses
+    const bone = gearMat('leather', '#d8ceb4'), glass = new THREE.MeshPhysicalMaterial({ color: '#1a2a1a', roughness: 0.05, metalness: 0.2, clearcoat: 1 });
+    const beak = mesh(new THREE.ConeGeometry(0.045, 0.22, 20), bone, head, 0, -0.04, 0.17); beak.rotation.x = Math.PI / 2 + 0.35;
+    for (const s of [-1, 1]) { mesh(new THREE.TorusGeometry(0.026, 0.008, 10, 24), gearMat('gold', '#8a6a3a'), head, s * 0.045, 0.018, 0.107); const l = mesh(new THREE.CircleGeometry(0.024, 20), glass, head, s * 0.045, 0.018, 0.109); l.castShadow = false; }
   }
   if (B.beard || look.beard) { const bd = mesh(new THREE.ConeGeometry(0.075, 0.2, 10), hairM, head, 0, -0.14, 0.06); bd.rotation.x = Math.PI + 0.25; }
   // helm sits over the hair
@@ -272,6 +284,7 @@ export function applyGear(P, gear = {}, weapons = {}) {
     if (w.type === 'shield') { m.position.set(0.06 * -1, 0.12, 0.02); m.rotation.set(0, -Math.PI / 2, 0); }
     else if (w.type === 'tome') { m.position.set(0, -0.02, 0.06); m.rotation.set(-0.2, 0, 0); }
     else if (w.type === 'bow') { m.rotation.set(0, Math.PI / 2, 0); }
+    else if (w.type === 'fist') { m.position.set(0, 0.015, 0); }
     else { m.rotation.set(Math.PI / 2, 0, 0); m.position.set(0, -0.02, 0.0); }
   };
   const L = P.arms[0], Rr = P.arms[1];
@@ -345,9 +358,10 @@ export function animateCharacter(P, st, dt) {
     const wind = p < 0.35 ? p / 0.35 : 1 - (p - 0.35) / 0.65;
     const cut = p < 0.35 ? 0 : Math.min(1, (p - 0.35) / 0.25);
     const arm = kind === 2 ? La : Ra;
-    if (kind === 3) { // shield bash / punch forward
-      La.sh.rotation.x = -1.4 * wind - 0.6; La.el.rotation.x = -0.2;
-      P.spine.rotation.y = 0.4 * wind;
+    if (kind === 3 || kind === 4) { // shield bash or punch forward: 3 is the left arm, 4 the right
+      const pa = kind === 3 ? La : Ra;
+      pa.sh.rotation.x = -1.4 * wind - 0.6; pa.el.rotation.x = -0.2;
+      P.spine.rotation.y = (kind === 3 ? 0.4 : -0.4) * wind;
     } else {
       arm.sh.rotation.x = lerp(-2.6 * wind, 0.3, cut * (1 - wind)); arm.sh.rotation.z = arm.s * (0.5 - 0.7 * cut);
       arm.el.rotation.x = -0.9 * wind - 0.1;

@@ -61,6 +61,7 @@ const G = {
   feet(x) { P(x, [18, 10, 32, 10, 32, 40, 54, 44, 54, 54, 18, 54]); },
   neck(x) { x.lineWidth = 3; x.beginPath(); x.arc(32, 22, 16, 0.2, Math.PI - 0.2); x.stroke(); P(x, [32, 38, 40, 46, 32, 56, 24, 46]); },
   ring(x) { x.lineWidth = 6; x.beginPath(); x.arc(32, 36, 14, 0, 7); x.stroke(); P(x, [32, 10, 40, 20, 32, 26, 24, 20]); },
+  fist(x) { x.beginPath(); x.roundRect(14, 22, 36, 26, 8); x.fill(); x.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 0; i < 3; i++) x.fillRect(24 + i * 9, 22, 2, 12); x.fillStyle = '#fff6e0'; x.beginPath(); x.roundRect(10, 30, 12, 18, 5); x.fill(); x.fillRect(22, 46, 22, 10); },
   coin(x) { x.beginPath(); x.arc(32, 32, 18, 0, 7); x.fill(); },
   dot(x) { x.beginPath(); x.arc(32, 32, 14, 0, 7); x.fill(); },
 };

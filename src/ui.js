@@ -314,8 +314,9 @@ function updateFrames() {
   $('pName').textContent = C.name;
   setBar($('pHp'), C.hp, S.maxHp);
   const rb = $('pRes'); rb.querySelector('i').style.background = `linear-gradient(${R.col}, ${R.col}88)`; setBar(rb, C.res, R.max);
-  const cb = $('combo'); cb.classList.toggle('hidden', C.cls !== 'shade');
-  if (C.cls === 'shade') { const n = G.me.comboOn === G.target ? G.me.combo || 0 : 0; if (cb.dataset.n != n) { cb.dataset.n = n; cb.innerHTML = [0, 1, 2, 3, 4].map(i => `<b class="${i < n ? 'on' : ''}"></b>`).join(''); } }
+  const comboCls = C.cls === 'shade' || !!K.combo;
+  const cb = $('combo'); cb.classList.toggle('hidden', !comboCls);
+  if (comboCls) { const n = G.me.comboOn === G.target ? G.me.combo || 0 : 0; if (cb.dataset.n != n) { cb.dataset.n = n; cb.innerHTML = [0, 1, 2, 3, 4].map(i => `<b class="${i < n ? 'on' : ''}"></b>`).join(''); } }
   const t = G.target, tf = $('tf');
   tf.classList.toggle('hidden', !t);
   if (t) {

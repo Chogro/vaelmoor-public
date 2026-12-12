@@ -1,7 +1,7 @@
 // Enemies, NPCs, abilities, auras, damage, loot and gathering
 import * as THREE from 'three';
 import { G, emit, on, clamp, rr, ri, pick, mulberry32, wrapAngle } from './util.js';
-import { CLASSES, CREATURES, ZONES, RES, CONSUM, MATS, PROFS, RACES, scale, MINIONS, MINION_KEYS, minionCap } from './data.js';
+import { CLASSES, CREATURES, ZONES, RES, CONSUM, MATS, PROFS, RACES, scale, MINIONS, MINION_KEYS, ALL_MINION_KEYS, minionCap } from './data.js';
 import { hasUnlock } from './trees.js';
 import { C, S, recalc, gainXp, mobXpFor, addGold, addItem, addMat, randomLoot, questProgress, abilMod, useConFromBag, addBuff, skillUp, countCon } from './game.js';
 import { terrainHeight, collide, W, nodes, setNode, spots, inWater, WATER } from './world.js';
@@ -165,7 +165,7 @@ function updateGuard(n, dt) {
 // ---------- the player entity ----------
 export function makePlayer(look, gear, weapons) {
   if (G.me?.model) scene.remove(G.me.model.root);
-  const P = buildCharacter(look, gear, weapons);
+  const P = buildCharacter({ ...look, mask: !!CLASSES[C.cls].mask }, gear, weapons);
   scene.add(P.root);
   const me = { kind: 'player', name: C.name, pos: P.root.position, yaw: C.yaw || 0, model: P, h: 1.85 * RACES[C.race].body.h, r: 0.4, auras: [], absorb: 0, dead: false, combo: 0, comboOn: null };
   G.me = me;
@@ -378,10 +378,17 @@ function execute(a, tgt) {
   const strike = () => {
     if (!t || t.dead) return;
     if (a.coef && !a.aoe) {
-      const [v, crit] = roll(powerOf(a.coef * fin, a.id));
-      hitEnemy(t, v, crit, { threat: a.threat || 1 });
-      if (crit) sfx('crit'); else sfx('hit');
-      if (a.splash) for (const o of enemies) if (o !== t && !o.dead && o.pos.distanceTo(t.pos) < a.splash) { const [v2, c2] = roll(powerOf(a.coef * 0.6 * S.aoe, a.id)); hitEnemy(o, v2, c2); }
+      // some strikes land as several quick hits (Flurry of Blows); the total stays the ability's coefficient
+      const n = a.hits || 1;
+      for (let k = 0; k < n; k++) setTimeout(() => {
+        if (t.dead) return;
+        const [v, crit] = roll(powerOf(a.coef * fin / n, a.id));
+        hitEnemy(t, v, crit, { threat: a.threat || 1 });
+        if (a.drain) healSelf(v * a.drain, true);
+        if (crit) sfx('crit'); else sfx('hit');
+        if (n > 1) playAttack(me.model, k % 2 ? 3 : 4, 0.18);
+      }, k * 140);
+      if (a.splash) for (const o of enemies) if (o !== t && !o.dead && o.pos.distanceTo(t.pos) < a.splash) { const [v2, c2] = roll(powerOf(a.coef * 0.6 * S.aoe, a.id)); hitEnemy(o, v2, c2); if (a.drain) healSelf(v2 * a.drain, true); }
     }
     if (a.dot) addDot(t, a);
     if (a.slow) { t.slowT = a.slowDur; t.slowK = a.slow; }
@@ -404,7 +411,7 @@ function execute(a, tgt) {
     const d = dist(t, me), dir = _t.set(t.pos.x - me.pos.x, 0, t.pos.z - me.pos.z).normalize();
     me.dash = { vx: dir.x * 38, vz: dir.z * 38, t: Math.max(0, (d - t.r - 1.2) / 38) };
     FX.dust(me.pos.x, me.pos.y, me.pos.z, 14);
-    setTimeout(() => { if (!t.dead) { t.stunT = a.stun; aggro(t); hitEnemy(t, 1, false, { threat: 6, noRage: true }); playAttack(me.model, 3, 0.4); sfx('heavy'); } }, me.dash.t * 1000 + 30);
+    setTimeout(() => { if (!t.dead) { t.stunT = a.stun; aggro(t); if (a.chargeCoef) { const [v, crit] = roll(powerOf(a.chargeCoef, a.id)); hitEnemy(t, v, crit, { threat: 2, noRage: true }); } else hitEnemy(t, 1, false, { threat: 6, noRage: true }); playAttack(me.model, a.chargeCoef ? 0 : 3, 0.4); sfx('heavy'); } }, me.dash.t * 1000 + 30);
     return;
   }
   if (a.step && t) {
@@ -442,9 +449,11 @@ function execute(a, tgt) {
   }
   if (a.volley && t) {
     const cx = t.pos.x, cz = t.pos.z, per = powerOf(a.volley.coef, a.id) / (a.volley.dur * 2);
-    FX.ring(cx, terrainHeight(cx, cz), cz, a.volley.r, a.volley.r, a.volley.dur, [1, 1.6, 0.6], { hold: true, alpha: 0.6 });
+    const vc = a.volley.col || [1.5, 1.4, 1];
+    FX.ring(cx, terrainHeight(cx, cz), cz, a.volley.r, a.volley.r, a.volley.dur, a.volley.col || [1, 1.6, 0.6], { hold: true, alpha: 0.6 });
     for (let k = 1; k <= a.volley.dur * 2; k++) setTimeout(() => {
-      for (let j = 0; j < 6; j++) FX.add(cx + rr(-a.volley.r, a.volley.r), terrainHeight(cx, cz) + 8, cz + rr(-a.volley.r, a.volley.r), 0, -30, 0, 0.3, 0.12, 0.05, 1.5, 1.4, 1, 1, 0, 0);
+      if (a.volley.col) for (let j = 0; j < 10; j++) FX.nrm(cx + rr(-a.volley.r, a.volley.r), terrainHeight(cx, cz) + 0.3, cz + rr(-a.volley.r, a.volley.r), rr(-0.3, 0.3), rr(0.4, 1), rr(-0.3, 0.3), 1.6, 0.6, 1.8, vc[0] * 0.3, vc[1] * 0.3, vc[2] * 0.3, 0.5, -0.1, 0.5);
+      else for (let j = 0; j < 6; j++) FX.add(cx + rr(-a.volley.r, a.volley.r), terrainHeight(cx, cz) + 8, cz + rr(-a.volley.r, a.volley.r), 0, -30, 0, 0.3, 0.12, 0.05, vc[0], vc[1], vc[2], 1, 0, 0);
       for (const o of enemies) if (!o.dead && Math.hypot(o.pos.x - cx, o.pos.z - cz) < a.volley.r) { const [v, c] = roll(per * S.aoe); hitEnemy(o, v, c, { dot: true }); }
     }, k * 500);
     sfx('swing');
@@ -467,9 +476,10 @@ function execute(a, tgt) {
   if (a.summon) { spawnMinion(a.summon); saveMinions(); sfx('heal'); return; }
   if (a.mass) { const n = minionCap(C.level) - permMinions(); for (let i = 0; i < n; i++) spawnMinion(MINION_KEYS[(i + minions.length) % MINION_KEYS.length]); saveMinions(); sfx('roar'); FX.ring(me.pos.x, me.pos.y, me.pos.z, 0.5, 8, 0.9, [1.4, 0.6, 2.6]); return; }
   if (a.army) { for (let i = 0; i < a.army; i++) spawnMinion(MINION_KEYS[i % MINION_KEYS.length], 30); sfx('roar'); G.shake = 0.4; FX.ring(me.pos.x, me.pos.y, me.pos.z, 0.5, 12, 1.2, [2.6, 0.6, 0.8]); emit('msg', 'The Army of the Damned answers your call!', 'quest'); return; }
+  if (a.swarm) { for (let i = 0; i < a.swarm.n; i++) spawnMinion(a.swarm.kind, a.swarm.dur); sfx('growl'); FX.ring(me.pos.x, me.pos.y, me.pos.z, 0.5, 5, 0.7, [0.6, 2, 0.4]); return; }
   if (a.pact) { for (const m of minions) { m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.4 * (1 + abilMod(a.id))); FX.healFx(m.pos.x, m.pos.y, m.pos.z, [1.6, 0.6, 2.6]); } healSelf(S.maxHp * 0.1); sfx('heal'); return; }
-  // plain melee strike
-  playAttack(me.model, a.id === 'slam' ? 3 : 0, 0.4);
+  // plain melee strike (fist fighters punch, alternating hands)
+  playAttack(me.model, K.fists ? (Math.random() < 0.5 ? 3 : 4) : a.id === 'slam' ? 3 : 0, 0.4);
   sfx('swing');
   setTimeout(strike, 180);
 }
@@ -597,7 +607,7 @@ export function updateCombat(dt) {
       const [v, crit] = roll(S.power * 0.6 * S.wspeed / 2.4);
       me.yaw = Math.atan2(t.pos.x - me.pos.x, t.pos.z - me.pos.z);
       if (ranged) { handPos(_f); me.aim = 1; setTimeout(() => { me.aim = 0; }, 200); FX.shoot({ from: _f.clone(), to: t, arrow: true, onHit: () => hitEnemy(t, v, crit, { auto: true }) }); sfx('swing'); }
-      else { playAttack(me.model, Math.random() < 0.5 || !C.equip.off || C.equip.off.type === 'shield' || C.equip.off.type === 'tome' ? 0 : 2, Math.min(0.45, S.wspeed * 0.3)); sfx('swing'); setTimeout(() => { if (!t.dead) { hitEnemy(t, v, crit, { auto: true }); sfx(crit ? 'crit' : 'hit'); } }, 160); }
+      else { playAttack(me.model, K.fists ? (Math.random() < 0.5 ? 3 : 4) : Math.random() < 0.5 || !C.equip.off || C.equip.off.type === 'shield' || C.equip.off.type === 'tome' ? 0 : 2, Math.min(0.45, S.wspeed * 0.3)); sfx('swing'); setTimeout(() => { if (!t.dead) { hitEnemy(t, v, crit, { auto: true }); sfx(crit ? 'crit' : 'hit'); } }, 160); }
     }
   }
   if (t && t.dead && !lootLeft(t) && !t.skinnable) { setTarget(null); G.autoAttack = false; }
@@ -751,7 +761,7 @@ let mid = 0;
 export const permMinions = () => minions.filter(m => !m.temp).length;
 function minionHit(m) { return S.power * 0.25 / Math.sqrt(Math.max(1, minions.length)) * m.def.dmg * 1.6 * S.mdmg; }
 export function spawnMinion(type, temp = 0, quiet = false) {
-  const def = MINIONS[type]; if (!def || !G.me) return null;
+  const def = MINIONS[type]; if (!def || !G.me) return null; void ALL_MINION_KEYS;
   const P = buildCreature({ ...def });
   const me = G.me, a = Math.random() * 6.28, d = 1.5 + Math.random() * 2;
   const x = me.pos.x + Math.cos(a) * d, z = me.pos.z + Math.sin(a) * d, y = terrainHeight(x, z);

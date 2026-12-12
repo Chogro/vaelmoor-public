@@ -84,6 +84,37 @@ export const CLASSES = {
       { id: 'volley', name: 'Volley', lvl: 10, icon: 'rain', cd: 20, cost: 40, range: 38, volley: { coef: 3.2, dur: 6, r: 8 }, desc: 'Rain arrows on the area around your target for 6 seconds.' },
     ] },
 };
+// ---------- three more classes: Duelist, Plague Doctor and Pugilist ----------
+CLASSES.duelist = { name: 'Duelist', role: 'Bruiser', col: '#e0703a', armor: 'mail', pri: 'str', res: 'rage', combo: 1, weapons: ['sword', 'axe'], off: ['axe', 'sword', 'shield'], start: { main: 'sword', off: 'axe' },
+  desc: 'A pit fighter who wades in with a blade in each hand, mixing the Bulwark\'s grit with the Shade\'s killing combinations. Can hold enemies off allies in a pinch.', swing: 2.2, auto: 'melee',
+  abil: [
+    { id: 'riposte', name: 'Riposte Strike', lvl: 1, icon: 'sword', cost: 0, gen: 12, coef: 1.25, range: 5, combo: 1, desc: 'A quick counter-cut that builds 12 rage and 1 combo point.' },
+    { id: 'flourish', name: 'Gladiator\'s Flourish', lvl: 2, icon: 'burst', cost: 30, coef: 0.95, range: 5, finisher: 1, desc: 'Finishing move: a crowd-pleasing flurry whose damage grows with each combo point spent.' },
+    { id: 'roar', name: 'Taunting Roar', lvl: 4, icon: 'skull', cd: 10, cost: 10, coef: 0.4, aoe: 8, threat: 4, desc: 'Bellow a challenge, damaging nearby enemies and drawing their attention to you.' },
+    { id: 'lunge', name: 'Lunge', lvl: 6, icon: 'wind', cd: 14, cost: 0, gen: 15, range: 20, minRange: 5, charge: 1, chargeCoef: 1.1, stun: 1, desc: 'Leap at an enemy and strike as you land, stunning it briefly and building 15 rage.' },
+    { id: 'parry', name: 'Parry Stance', lvl: 8, icon: 'shield', cd: 45, cost: 0, self: { dodge: 40, dr: 0.2, dur: 8, name: 'Parry Stance' }, gcd: 0, desc: 'Turn aside 40% of attacks and take 20% less damage for 8 seconds.' },
+    { id: 'whirl', name: 'Whirling Blades', lvl: 10, icon: 'arrows', cost: 25, coef: 0.9, aoe: 6, combo: 1, desc: 'Spin with both blades, cutting every enemy around you. Awards 1 combo point.' },
+  ] };
+CLASSES.plaguedoctor = { name: 'Plague Doctor', role: 'Damage / Healer', col: '#9adf5a', armor: 'leather', pri: 'int', res: 'mana', mask: 1, weapons: ['staff', 'dagger'], off: ['tome'], start: { main: 'staff' },
+  desc: 'A masked witch doctor who spreads rot and fever, bleeds enemies to heal themself, brews bitter cures for allies and calls up swarms of plague rats.', swing: 2.6, auto: 'melee',
+  abil: [
+    { id: 'dart', name: 'Plague Dart', lvl: 1, icon: 'poison', cast: 1.5, cost: 8, coef: 1.2, range: 35, bolt: [0.8, 2.4, 0.4], dot: { coef: 0.6, dur: 6, name: 'Fever' }, desc: 'Flick a poisoned dart that also leaves a lingering fever.' },
+    { id: 'miasma', name: 'Miasma', lvl: 2, icon: 'poison', cost: 10, range: 35, dot: { coef: 2.4, dur: 12, name: 'Miasma' }, desc: 'Choke an enemy in foul vapours for 12 seconds.' },
+    { id: 'leech', name: 'Leech Swarm', lvl: 4, icon: 'heart', cd: 10, cost: 14, coef: 0.9, range: 30, splash: 6, drain: 0.5, bolt: [1.6, 0.3, 0.3], desc: 'Loose leeches on an enemy and those near it; half the damage they deal heals you.' },
+    { id: 'tonic', name: 'Bitter Tonic', lvl: 6, icon: 'potion', cost: 14, range: 40, friendly: 1, hot: { coef: 3.0, dur: 12, name: 'Bitter Tonic' }, desc: 'A foul-tasting cure that heals a friendly target over 12 seconds.' },
+    { id: 'field', name: 'Pestilence Field', lvl: 8, icon: 'rain', cd: 18, cost: 25, range: 35, volley: { coef: 3.0, dur: 8, r: 7, col: [0.6, 2.2, 0.3] }, desc: 'Seed the ground around your target with plague, hurting every enemy inside for 8 seconds.' },
+    { id: 'rats', name: 'Rat Swarm', lvl: 10, icon: 'skull', cd: 30, cost: 20, swarm: { kind: 'rat', n: 4, dur: 18 }, desc: 'Call up four plague rats that fight beside you for 18 seconds.' },
+  ] };
+CLASSES.pugilist = { name: 'Pugilist', role: 'Damage', col: '#ffb04a', armor: 'leather', pri: 'agi', res: 'chi', combo: 1, weapons: ['fist'], off: ['fist'], start: { main: 'fist', off: 'fist' },
+  desc: 'A bare-knuckle master who fights with fist weapons on both hands, chaining fast jabs into crushing finishers.', swing: 1.6, auto: 'melee', fists: 1,
+  abil: [
+    { id: 'jab', name: 'Jab', lvl: 1, icon: 'fist', cost: 25, coef: 1.0, range: 5, combo: 1, desc: 'A lightning jab. Awards 1 combo point.' },
+    { id: 'haymaker', name: 'Haymaker', lvl: 2, icon: 'burst', cost: 35, coef: 1.0, range: 5, finisher: 1, desc: 'Finishing move: a wild swing whose damage grows with each combo point spent.' },
+    { id: 'flurry', name: 'Flurry of Blows', lvl: 4, icon: 'fist', cost: 40, coef: 1.9, hits: 5, range: 5, combo: 1, desc: 'Five rapid punches. Awards 1 combo point.' },
+    { id: 'uppercut', name: 'Rising Uppercut', lvl: 6, icon: 'fist', cd: 15, cost: 20, coef: 1.3, range: 5, stun: 2, desc: 'A rising blow that stuns the target for 2 seconds.' },
+    { id: 'ironbody', name: 'Iron Body', lvl: 8, icon: 'shield', cd: 45, cost: 0, self: { dr: 0.3, dodge: 10, dur: 10, name: 'Iron Body' }, gcd: 0, desc: 'Steel yourself: take 30% less damage and dodge 10% more for 10 seconds.' },
+    { id: 'stomp', name: 'Earthshaker Stomp', lvl: 10, icon: 'burst', cd: 12, cost: 30, coef: 1.0, aoe: 8, slow: 0.4, slowDur: 5, desc: 'Stamp the ground, damaging and slowing every enemy around you.' },
+  ] };
 // the summoner's minion kinds (hp and dmg are multipliers, range 0 = melee)
 export const MINIONS = {
   knight: { name: 'Bone Knight', kind: 'humanoid', race: 'duskborn', skin: '#d8d4c4', col: '#4a4652', armor: 'plate', legs: '#3a3640', helm: 'plate', helmCol: '#5a5662', pads: '#2a2630', body: 1, weapon: 'sword', size: 0.95, hp: 1.3, dmg: 1, range: 0, speed: 7.5 },
@@ -92,9 +123,11 @@ export const MINIONS = {
   archer: { name: 'Shade Archer', kind: 'humanoid', race: 'duskborn', skin: '#3a3050', col: '#2a2040', armor: 'leather', helm: 'cloth', helmCol: '#1a1428', body: 1, weapon: 'bow', archer: 1, size: 0.95, hp: 0.6, dmg: 1.1, range: 18, arrow: 1, speed: 7.5 },
   golem: { name: 'Stone Guardian', kind: 'golem', col: '#6a6a7a', crystal: '#b080ff', size: 0.85, hp: 2.4, dmg: 0.7, range: 0, speed: 6, taunt: 1 },
   wisp: { name: 'Frost Wisp', kind: 'wisp', col: '#9ff0ff', size: 0.7, hp: 0.5, dmg: 1, range: 16, bolt: [1, 2.4, 4], slow: 1, speed: 8 },
+  rat: { name: 'Plague Rat', kind: 'quad', col: '#5a4a32', size: 0.42, hp: 0.35, dmg: 0.7, range: 0, poison: 1, speed: 9.5 },
   spider: { name: 'Void Spider', kind: 'spider', col: '#4a2a6a', size: 0.7, hp: 0.9, dmg: 1, range: 0, poison: 1, speed: 8.5 },
 };
-export const MINION_KEYS = Object.keys(MINIONS);
+export const MINION_KEYS = Object.keys(MINIONS).filter(k => k !== 'rat');
+export const ALL_MINION_KEYS = Object.keys(MINIONS);
 // 1 minion at level 1, 20 at level 420
 export const minionCap = L => 1 + Math.floor((Math.min(L, MAX_LEVEL) - 1) * 19 / (MAX_LEVEL - 1));
 export const RES = {
@@ -102,6 +135,7 @@ export const RES = {
   mana: { name: 'Mana', col: '#2f7bff', start: 100, regen: 2.2, max: 100 },
   energy: { name: 'Energy', col: '#ffd52e', start: 100, regen: 10, max: 100 },
   focus: { name: 'Focus', col: '#ff9f2e', start: 100, regen: 5, max: 100 },
+  chi: { name: 'Chi', col: '#5affc8', start: 100, regen: 9, max: 100 },
 };
 export const ARMOR_OF = { plate: 'Plate', mail: 'Mail', leather: 'Leather', cloth: 'Cloth' };
 
@@ -181,7 +215,7 @@ export const SLOT_M = { head: 1, shoulders: 0.75, chest: 1, hands: 0.75, legs: 1
 export const ARMOR_M = { cloth: 1, leather: 2, mail: 3.2, plate: 4.8 };
 export const WEAPONS = {
   sword: { name: 'Sword', speed: 2.4, hands: 1 }, axe: { name: 'Axe', speed: 2.6, hands: 1 }, mace: { name: 'Mace', speed: 2.6, hands: 1 },
-  dagger: { name: 'Dagger', speed: 1.8, hands: 1 }, staff: { name: 'Staff', speed: 3, hands: 2 }, bow: { name: 'Bow', speed: 2.6, hands: 2 },
+  dagger: { name: 'Dagger', speed: 1.8, hands: 1 }, fist: { name: 'Cestus', speed: 1.7, hands: 1 }, staff: { name: 'Staff', speed: 3, hands: 2 }, bow: { name: 'Bow', speed: 2.6, hands: 2 },
   shield: { name: 'Shield', off: 1 }, tome: { name: 'Tome', off: 1 },
 };
 export const PIECE = {
@@ -254,6 +288,7 @@ export const RECIPES = [
   { id: 'r_ax1', prof: 'smithing', skill: 15, name: 'Copperite Waraxe', mats: { bar1: 6, stone1: 2 }, out: { gear: 'main', type: 'axe', ilvl: 12, q: 3, stat: 'str' } },
   { id: 'r_mc1', prof: 'smithing', skill: 20, name: 'Copperite Mace', mats: { bar1: 6, gem1: 1 }, out: { gear: 'main', type: 'mace', ilvl: 12, q: 3, stat: 'int' } },
   { id: 'r_dg1', prof: 'smithing', skill: 25, name: 'Copperite Stiletto', mats: { bar1: 4, leather1: 1 }, out: { gear: 'main', type: 'dagger', ilvl: 12, q: 3, stat: 'agi' } },
+  { id: 'r_fist1', prof: 'smithing', skill: 22, name: 'Copperite Knuckles', mats: { bar1: 5, leather1: 1 }, out: { gear: 'main', type: 'fist', ilvl: 12, q: 3, stat: 'agi' } },
   { id: 'r_sh1', prof: 'smithing', skill: 30, name: 'Copperite Kite Shield', mats: { bar1: 8 }, out: { gear: 'off', type: 'shield', ilvl: 12, q: 3, stat: 'str' } },
   { id: 'r_ph1', prof: 'smithing', skill: 35, name: 'Copperite Helm', mats: { bar1: 6 }, out: { gear: 'head', type: 'plate', ilvl: 12, q: 3, stat: 'str' } },
   { id: 'r_pc1', prof: 'smithing', skill: 45, name: 'Copperite Breastplate', mats: { bar1: 10 }, out: { gear: 'chest', type: 'plate', ilvl: 13, q: 3, stat: 'str' } },
@@ -263,6 +298,7 @@ export const RECIPES = [
   { id: 'r_lh1', prof: 'leatherworking', skill: 10, name: 'Trailblazer Cowl', mats: { leather1: 5, thread: 1 }, out: { gear: 'head', type: 'leather', ilvl: 12, q: 3, stat: 'agi' } },
   { id: 'r_lc1', prof: 'leatherworking', skill: 20, name: 'Trailblazer Jerkin', mats: { leather1: 8, thread: 2 }, out: { gear: 'chest', type: 'leather', ilvl: 12, q: 3, stat: 'agi' } },
   { id: 'r_bow1', prof: 'leatherworking', skill: 25, name: 'Hornwood Recurve', mats: { leather1: 5, bar1: 2, thread: 2 }, out: { gear: 'main', type: 'bow', ilvl: 12, q: 3, stat: 'agi' } },
+  { id: 'r_fist2', prof: 'leatherworking', skill: 30, name: 'Brawler\'s Handwraps', mats: { leather1: 5, bar1: 1, thread: 2 }, out: { gear: 'off', type: 'fist', ilvl: 12, q: 3, stat: 'agi' } },
   { id: 'r_mc2', prof: 'leatherworking', skill: 35, name: 'Ringlink Hauberk', mats: { leather1: 6, bar1: 4 }, out: { gear: 'chest', type: 'mail', ilvl: 13, q: 3, stat: 'agi' } },
   { id: 'r_ml1', prof: 'leatherworking', skill: 45, name: 'Ringlink Legguards', mats: { leather1: 6, bar1: 3 }, out: { gear: 'legs', type: 'mail', ilvl: 13, q: 3, stat: 'agi' } },
   { id: 'r_ll1', prof: 'leatherworking', skill: 55, name: 'Trailblazer Breeches', mats: { leather1: 7, thread: 2 }, out: { gear: 'legs', type: 'leather', ilvl: 13, q: 3, stat: 'agi' } },

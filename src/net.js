@@ -136,14 +136,14 @@ function onPeers() {
     if (here && (!r.model || gk !== r.gk)) {
       const lk = Array.isArray(q.lk) ? q.lk : [];
       const R = RACES[r.race];
-      const look = { race: r.race, skin: typeof lk[0] === 'string' && /^#[0-9a-f]{6}$/i.test(lk[0]) ? lk[0] : R.skins[0], hair: typeof lk[1] === 'string' && /^#[0-9a-f]{6}$/i.test(lk[1]) ? lk[1] : R.hairs[0], hairStyle: clamp(lk[2] | 0, 0, 4), body: lk[3] ? 1 : 0 };
+      const look = { race: r.race, skin: typeof lk[0] === 'string' && /^#[0-9a-f]{6}$/i.test(lk[0]) ? lk[0] : R.skins[0], hair: typeof lk[1] === 'string' && /^#[0-9a-f]{6}$/i.test(lk[1]) ? lk[1] : R.hairs[0], hairStyle: clamp(lk[2] | 0, 0, 4), body: lk[3] ? 1 : 0, mask: !!CLASSES[r.cls]?.mask };
       const gear = {}, wp = {};
       for (const g of Array.isArray(q.gr) ? q.gr : []) {
         if (!Array.isArray(g) || !SLOTS.includes(g[0]) || typeof g[2] !== 'string' || !/^#[0-9a-f]{6}$/i.test(g[2])) continue;
         const it = { type: String(g[1]), col: g[2], q: clamp(g[3] | 0, 0, 5) };
         if (g[0] === 'main' || g[0] === 'off') wp[g[0]] = it; else gear[g[0]] = it;
       }
-      if (r.model && r.look && r.look.race === look.race && r.look.skin === look.skin && r.look.hair === look.hair && r.look.hairStyle === look.hairStyle && r.look.body === look.body) applyGear(r.model, gear, wp);
+      if (r.model && r.look && r.look.race === look.race && r.look.skin === look.skin && r.look.hair === look.hair && r.look.hairStyle === look.hairStyle && r.look.body === look.body && r.look.mask === look.mask) applyGear(r.model, gear, wp);
       else {
         if (r.model) scene.remove(r.model.root);
         r.model = buildCharacter(look, gear, wp); scene.add(r.model.root);

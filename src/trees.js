@@ -49,6 +49,21 @@ const T = {
     ['Pathfinding', '#6ab8e0', [['Swift Feet', { speed: 0.7 }], ['Disengage Mastery', { 'a.leap': 4, cdr: 0.5 }], ['Focused Breathing', { regen: 3.5 }], ['Evasive Roll', { dodge: 0.45 }], ['Camouflage', { resist: 0.35 }], ['Endurance', { hp: 0.6 }], ['Trailblazer', { haste: 0.3, speed: 0.3 }], ['Keen Senses', { crit: 0.3 }]], ['Wind Walker', { haste: 0.3, speed: 0.4 }]],
   ],
 };
+T.duelist = [
+  ['Gladiator', '#e0a04a', [['Crowd Pleaser', { dmg: 0.8 }], ['Riposte Mastery', { 'a.riposte': 4 }], ['Showstopper', { 'a.flourish': 4 }], ['Bloodied Blade', { crd: 2.5 }], ['Killer Pace', { haste: 0.4 }], ['Arena Veteran', { crit: 0.3 }], ['Twin Fangs', { 'a.whirl': 4, aoe: 1 }], ['Thrill of Battle', { leech: 0.3 }]], ['Champion of the Pit', { dmg: 0.6, crit: 0.12 }]],
+  ['Iron Will', '#8aa0c0', [['Scarred Hide', { armor: 2 }], ['Pit-Hardened', { sta: 1 }], ['Parry Mastery', { 'a.parry': 4 }], ['Intimidation', { threat: 4, 'a.roar': 3 }], ['Stand Firm', { resist: 0.4 }], ['Second Breath', { hp: 0.8 }], ['Unflinching', { vers: 0.4 }], ['Guarded Stance', { dodge: 0.4 }]], ['Unbowed', { resist: 0.5, sta: 0.6 }]],
+  ['Footwork', '#6ad0a0', [['Light Feet', { speed: 0.6 }], ['Lunge Mastery', { 'a.lunge': 4, cdr: 0.5 }], ['Sidestep', { dodge: 0.5 }], ['Battle Rhythm', { regen: 3 }], ['Quick Recovery', { cdr: 0.6 }], ['Feint', { crit: 0.3 }], ['Momentum', { haste: 0.35 }], ['Pressure', { dmg: 0.6 }]], ['Dance of Blades', { haste: 0.25, dodge: 0.15 }]],
+];
+T.plaguedoctor = [
+  ['Pestilence', '#8adf4a', [['Virulence', { dot: 2 }], ['Miasma Mastery', { 'a.miasma': 5 }], ['Dart Mastery', { 'a.dart': 4 }], ['Contagion', { aoe: 2 }], ['Necrotic Touch', { dmg: 0.7 }], ['Fever Pitch', { crit: 0.3 }], ['Field of Rot', { 'a.field': 5 }], ['Putrefaction', { crd: 2 }]], ['Bringer of Plagues', { dot: 1.5, dmg: 0.4 }]],
+  ['Remedies', '#5ad8c8', [['Bitter Cure', { heal: 1 }], ['Tonic Mastery', { 'a.tonic': 5 }], ['Leech Craft', { 'a.leech': 4, leech: 0.2 }], ['Herbal Lore', { regen: 3 }], ['Thick Gloves', { armor: 2.5 }], ['Steady Hands', { haste: 0.4 }], ['Field Medic', { hp: 0.6 }], ['Vital Draughts', { sta: 0.8 }]], ['Master Apothecary', { heal: 0.8, regen: 1 }]],
+  ['Hexes', '#b07aff', [['Rat King', { mdmg: 2.5, 'a.rats': 3 }], ['Swarm Hunger', { mdmg: 2 }], ['Hex Ward', { resist: 0.35 }], ['Dark Bargain', { leech: 0.35 }], ['Curse Weaver', { vers: 0.4 }], ['Fetid Swarm', { mhp: 3 }], ['Ritual Focus', { cdr: 0.5 }], ['Spirit Mask', { absorb: 3 }]], ['Lord of Vermin', { mdmg: 2, vers: 0.3 }]],
+];
+T.pugilist = [
+  ['Brawler', '#ff8a4a', [['Iron Knuckles', { dmg: 0.8 }], ['Jab Mastery', { 'a.jab': 4 }], ['Knockout Power', { 'a.haymaker': 4 }], ['Bruiser', { crd: 2.5 }], ['Fast Hands', { haste: 0.45 }], ['Find the Chin', { crit: 0.3 }], ['Flurry Mastery', { 'a.flurry': 4 }], ['Blood in the Ring', { leech: 0.3 }]], ['Undisputed Champion', { dmg: 0.6, crit: 0.12 }]],
+  ['Iron Body', '#c0c8d8', [['Conditioning', { sta: 1 }], ['Iron Body Mastery', { 'a.ironbody': 4 }], ['Toughened Skin', { armor: 2 }], ['Roll With It', { dodge: 0.45 }], ['Iron Chin', { resist: 0.4 }], ['Second Wind', { hp: 0.6 }], ['Inner Calm', { regen: 3 }], ['Grit', { vers: 0.4 }]], ['Living Weapon', { resist: 0.4, sta: 0.6 }]],
+  ['Ringcraft', '#5ad8ff', [['Bob and Weave', { dodge: 0.5 }], ['Uppercut Mastery', { 'a.uppercut': 4, cdr: 0.4 }], ['Stomp Mastery', { 'a.stomp': 4, aoe: 1.5 }], ['Light on Your Feet', { speed: 0.6 }], ['Combination', { haste: 0.3 }], ['Counterpunch', { crit: 0.3 }], ['Ring Generalship', { cdr: 0.5 }], ['Chi Flow', { regen: 3.5 }]], ['Way of the Fist', { haste: 0.25, dmg: 0.4 }]],
+];
 // talents that unlock an ability instead of (or as well as) a bonus
 const SPECIAL = {};
 export const hasUnlock = (cls, talents, key) => { const s = SPECIAL[cls]; if (!s) return false; for (const id in s) if (s[id].unlock === key && talents[id] > 0) return true; return false; };
