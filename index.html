@@ -149,6 +149,17 @@ kbd{font:800 11px 'Nunito Sans';background:#2a2318;border:1px solid var(--br2);b
 #chatLog .c-g{color:#ffd9a8}#chatLog .c-s{color:#fff}#chatLog .c-p{color:#8ab8ff}#chatLog .c-w{color:#ff8aff}#chatLog .c-sys{color:#ffe36a}#chatLog .c-e{color:#ff9a5a}#chatLog .c-loot{color:#c8f0c8}#chatLog .c-xp{color:#c8a8ff}
 #chatLog .nm{cursor:pointer;font-weight:800}
 #chatIn{margin-top:4px;width:100%;background:rgba(8,10,13,.9);font-size:15px;padding:6px 9px}
+#riftHud{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:min(440px,60vw);text-align:center;background:linear-gradient(#1c1428ee,#0e0a16ee);border:1px solid #6a4a9a;border-radius:10px;padding:6px 12px 8px;box-shadow:0 0 18px rgba(160,96,255,.35)}
+#riftHud .rt{font:400 17px 'Marcellus SC';color:#e8d0ff;text-shadow:0 1px 3px #000}
+#riftBar{height:16px;margin:5px 0 6px}
+#riftBar i{background:linear-gradient(#c890ff,#6a2ab8)}
+.pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.pcat{background:#0d1014;border:1px solid #2a2418;border-radius:10px;padding:8px}
+.pcat h3{margin:0;font-size:18px}
+.pfree{font:800 12.5px 'Nunito Sans';color:#ffd76a;margin-bottom:6px}
+.pst{display:flex;gap:6px;align-items:center;padding:5px 0;border-top:1px solid #1e2228;font-size:13px}
+.pst .btn{min-width:30px;padding:2px 8px}
+@media (max-width:900px){.pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #announce{position:absolute;top:10%;left:50%;transform:translateX(-50%);max-width:80vw;text-align:center;font:400 clamp(22px,3vw,34px)/1.2 'Marcellus SC';color:#ffd98a;text-shadow:0 2px 10px #000,0 0 20px #000;opacity:0}
 #announce.show{animation:zt 8s ease forwards}
 #evBanner{position:absolute;right:14px;top:232px;font:800 12.5px 'Nunito Sans';color:#8aff8a;text-shadow:0 1px 3px #000}
@@ -299,6 +310,7 @@ kbd{font:800 11px 'Nunito Sans';background:#2a2318;border:1px solid var(--br2);b
   <div id="qt"></div>
   <div id="err"></div>
   <div id="announce"></div>
+  <div id="riftHud" class="pe hidden"><div class="rt"></div><div class="bar" id="riftBar"><i></i><span></span></div><button class="btn sm" id="riftLeave">Leave rift</button></div>
   <div id="evBanner" class="hidden"></div>
   <div id="zoneText"><div class="a"></div><div class="b"></div></div>
   <div id="prompt"></div>

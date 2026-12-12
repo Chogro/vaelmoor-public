@@ -202,7 +202,7 @@ export const ZONES = {
     foes: ['crab', 'cwisp', 'tide', 'lurker', 'sgolem'], boss: 'thalassa' },
 };
 export const ZONE_IDS = Object.keys(ZONES);
-export const zoneFaction = z => RACES[ZONES[z].race].fac;
+export const zoneFaction = z => ZONES[z].race ? RACES[ZONES[z].race].fac : 'accord';
 
 // ---------- items ----------
 export const QUAL = [
@@ -325,3 +325,38 @@ export const RECIPES = [
   { id: 'r_fd2', prof: 'cooking', skill: 15, name: 'Spiced Beast Skewer', mats: { meat1: 2, spice: 1 }, out: { con: 'food2', n: 2 } },
   { id: 'r_fd3', prof: 'cooking', skill: 40, name: 'Hearty Wayfarer Stew', mats: { meat1: 2, fish1: 1, herb1: 1, spice: 1 }, out: { con: 'food3', n: 2 } },
 ];
+
+// ---------- endgame: Paragon levels and Greater Rifts ----------
+// Past level 420, experience goes into Paragon levels (up to 10,000). Each Paragon level gives one point,
+// cycling through Core, Offense, Defense and Utility like Diablo 3. Points can be moved freely.
+export const PARAGON_MAX = 10000;
+export const paragonNeed = p => Math.round(mobXp(MAX_LEVEL) * (20 + p * 0.6)); // about 20 level-420 kills at first
+export const PARAGON_CATS = [
+  { id: 'core', name: 'Core', col: '#e0c070', stats: [
+    { id: 'pri', name: 'Primary stat', per: 10, cap: 0, flat: true }, { id: 'sta', name: 'Stamina', per: 10, cap: 0, flat: true },
+    { id: 'speed', name: 'Movement speed', per: 0.5, cap: 50, unit: '%' }, { id: 'regen', name: 'Resource regeneration', per: 1, cap: 50, unit: '%' }] },
+  { id: 'off', name: 'Offense', col: '#ff7a5a', stats: [
+    { id: 'haste', name: 'Haste', per: 0.2, cap: 50, unit: '%' }, { id: 'cdr', name: 'Cooldown reduction', per: 0.2, cap: 50, unit: '%' },
+    { id: 'crit', name: 'Critical strike chance', per: 0.1, cap: 50, unit: '%' }, { id: 'crd', name: 'Critical damage', per: 1, cap: 50, unit: '%' }] },
+  { id: 'def', name: 'Defense', col: '#7aa8ff', stats: [
+    { id: 'hp', name: 'Maximum health', per: 0.5, cap: 50, unit: '%' }, { id: 'armor', name: 'Armor', per: 0.5, cap: 50, unit: '%' },
+    { id: 'resist', name: 'Damage reduction', per: 0.1, cap: 50, unit: '%' }, { id: 'dodge', name: 'Dodge', per: 0.1, cap: 50, unit: '%' }] },
+  { id: 'util', name: 'Utility', col: '#7ae08a', stats: [
+    { id: 'aoe', name: 'Area damage', per: 1, cap: 50, unit: '%' }, { id: 'leech', name: 'Life on hit', per: 0.02, cap: 50, unit: '% of damage' },
+    { id: 'gold', name: 'Gold find', per: 1, cap: 50, unit: '%' }, { id: 'dot', name: 'Damage over time', per: 1, cap: 50, unit: '%' }] },
+];
+// points a category has earned by a Paragon level (category ci gets levels ci+1, ci+5, ci+9, ...)
+export const paragonPointsIn = (level, ci) => level - 1 >= ci ? Math.floor((level - 1 - ci) / 4) + 1 : 0;
+
+// Greater Rifts 1 to 150. Rift monsters are always level 420 and never scale with Paragon:
+// only the rift level makes them tougher (about 60x health and 15x damage at GR 150).
+export const GR_MAX = 150, GR_TIME = 15 * 60, RIFT_PROGRESS = 160;
+export const grHp = gr => 1.028 ** (gr - 1);
+export const grDmg = gr => 1.0185 ** (gr - 1);
+export const grXp = gr => 1 + gr * 0.15;
+export const grItemLevel = gr => MAX_LEVEL + Math.min(30, Math.floor(gr / 5)); // 420, rising to 450
+export const grLegendary = gr => Math.min(0.6, 0.08 + gr * 0.0035); // chance a rift reward is Legendary
+export const RIFT_FOES = Object.keys(CREATURES).filter(k => !CREATURES[k].boss);
+export const RIFT_BOSSES = Object.keys(CREATURES).filter(k => CREATURES[k].boss);
+// the rift arena: borrows a homeland's look each time a rift opens (filled in by rift.js); never in the flight list
+ZONES.rift = { name: 'Greater Rift', race: null, town: 'the Rift', seed: 777, sub: 'Greater Rift', rift: true, look: ZONES.umbral.look, foes: RIFT_FOES.slice(0, 5), boss: RIFT_BOSSES[0] };

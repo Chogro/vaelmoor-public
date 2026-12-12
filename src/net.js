@@ -9,7 +9,7 @@ import { W, terrainHeight } from './world.js';
 import { buildCharacter, animateCharacter, applyGear, buildCreature, animateCreature } from './model.js';
 import { remoteHit, remoteKill, healSelf, setTarget } from './combat.js';
 
-export const PROTO = 1;
+export const PROTO = 2; // 2: Paragon level, Greater Rift zones and party rift sharing
 const MYID = Math.random().toString(36).slice(2, 10);
 G.myId = MYID;
 let ROOM = null, scene = null, seq = 0, sendT = 0, lastKey = '';
@@ -37,6 +37,9 @@ export async function initNet(sc) {
   } catch (e) { net.state = 'off'; emit('net'); }
 }
 const fac = () => RACES[C.race].fac;
+// where I am for other players: the zone, or my own Greater Rift (so only my party there sees me)
+const zk = () => G.zoneKey || W.zone;
+G.netParty = () => ({ inParty: !!my.pt, leader: my.pt === MYID });
 function gearCode() { return SLOTS.filter(s => C.equip[s]).map(s => [s, C.equip[s].type, C.equip[s].col, C.equip[s].q]); }
 function push(list, item, max = 6) { list.push(item); while (list.length > max) list.shift(); }
 
@@ -45,7 +48,8 @@ function presence(full) {
   if (!ROOM || !C || !G.me) return;
   const me = G.me;
   const p = {
-    v: PROTO, id: MYID, n: C.name, r: C.race, c: C.cls, l: C.level, z: W.zone, f: fac(),
+    v: PROTO, id: MYID, n: C.name, r: C.race, c: C.cls, l: C.level, z: zk(), f: fac(), pl: C.paragon ? C.paragon.level : 0,
+    ...(G.riftNet ? G.riftNet.presence(!!my.pt) : {}),
     p: [Math.round(me.pos.x * 10), Math.round(me.pos.y * 10), Math.round(me.pos.z * 10), Math.round(me.yaw * 100)],
     a: [Math.round((me.model.anim.spd || 0) * 10), G.cast && G.cast.kind === 'spell' ? 1 : 0, me.dead ? 1 : 0, me.model.anim.emote || '', me.model.anim.atk > 0.5 ? 1 : 0, me.aim ? 1 : 0],
     hp: Math.round(C.hp / S.maxHp * 100), rs: Math.round(C.res), lk: [C.look.skin, C.look.hair, C.look.hairStyle, C.look.body], gr: gearCode(),
@@ -57,7 +61,7 @@ function presence(full) {
   lastKey = key;
   ROOM.presence(p).catch(() => { });
 }
-export function leaveWorld() { for (const r of G.remotes.values()) syncMinions(r, []); if (ROOM) ROOM.presence({ mn: null, v: null, id: null, n: null, p: null, z: null, ch: null, hi: null, kl: null, he: null, iv: null, ac: null, pt: null, pm: null, gr: null, lk: null, a: null }).catch(() => { }); for (const r of G.remotes.values()) if (r.model) scene.remove(r.model.root); G.remotes.clear(); my.pt = null; my.pm = null; net.party = []; emit('party'); }
+export function leaveWorld() { for (const r of G.remotes.values()) syncMinions(r, []); if (ROOM) ROOM.presence({ gro: null, grs: null, gra: null, mn: null, v: null, id: null, n: null, p: null, z: null, ch: null, hi: null, kl: null, he: null, iv: null, ac: null, pt: null, pm: null, gr: null, lk: null, a: null }).catch(() => { }); for (const r of G.remotes.values()) if (r.model) scene.remove(r.model.root); G.remotes.clear(); my.pt = null; my.pm = null; net.party = []; emit('party'); }
 
 G.net = {
   hit(id, dmg, thr) { if (my.pt) push(my.hi, [++seq, id, Math.round(dmg), Math.round(thr)], 10); },
@@ -81,7 +85,8 @@ export function invite(pid) {
 }
 export function acceptInvite(pid) {
   const r = G.remotes.get(pid); if (!r) return emit('sys', 'That player is gone.');
-  my.ac = [++seq, pid]; my.pt = pid; my.pm = null;
+  // start the grace period now: the leader needs a moment to see us accept before we check their roster
+  my.ac = [++seq, pid]; my.pt = pid; my.pm = null; my.joinT = performance.now(); my.joinOk = false;
   emit('sys', `You join ${r.name}'s party.`);
 }
 export function leaveParty() {
@@ -122,7 +127,7 @@ function onPeers() {
       fresh(pid, q.ch, 'ch'); fresh(pid, q.hi, 'hi'); fresh(pid, q.kl, 'kl'); fresh(pid, q.he, 'he');
       seen.set(pid + 'iv', Array.isArray(q.iv) ? q.iv[0] : -1); seen.set(pid + 'ac', Array.isArray(q.ac) ? q.ac[0] : -1);
     }
-    r.name = String(q.n).slice(0, 18); r.level = clamp(q.l | 0, 1, 420); r.race = RACES[q.r] ? q.r : 'valeborn'; r.cls = CLASSES[q.c] ? q.c : 'bulwark';
+    r.name = String(q.n).slice(0, 18); r.level = clamp(q.l | 0, 1, 420); r.race = RACES[q.r] ? q.r : 'valeborn'; r.cls = CLASSES[q.c] ? q.c : 'bulwark'; r.paragon = clamp(q.pl | 0, 0, 10000);
     r.fac = RACES[r.race].fac; r.zone = q.z; r.hp = clamp(q.hp | 0, 0, 100); r.res = q.rs | 0; r.pt = typeof q.pt === 'string' ? q.pt : null; r.pm = Array.isArray(q.pm) ? q.pm : null;
     // the GM tag comes from claude.ai's own stamp on the sender (pe.by), which presence cannot fake
     r.gm = !!(G.ownerId && pe.by && pe.by === G.ownerId) || (G.gmPids && (G.gmPids.get(pid) || 0) > Date.now());
@@ -131,7 +136,7 @@ function onPeers() {
     r.anim = Array.isArray(q.a) ? q.a : [0, 0, 0, '', 0, 0];
     net.online.push({ gm: r.gm, pid, name: r.name, level: r.level, cls: r.cls, race: r.race, fac: r.fac, zone: r.zone, pt: r.pt });
     // model in my zone only
-    const here = r.zone === W.zone;
+    const here = r.zone === zk();
     const gk = JSON.stringify([q.lk, q.gr]);
     if (here && (!r.model || gk !== r.gk)) {
       const lk = Array.isArray(q.lk) ? q.lk : [];
@@ -160,7 +165,7 @@ function onPeers() {
       if (chan === 'e') { if (r.model && ['dance', 'wave', 'cheer', 'sit'].includes(text)) { r.model.anim.emote = text; r.model.anim.emoteT = 0; } emit('chat', { chan: 'e', from: r.name, text, fac: r.fac }); continue; }
       if (chan === 'w' && to !== MYID) continue;
       if (chan === 'p' && !(my.pt && r.pt === my.pt)) continue;
-      if (chan === 's' && r.zone !== W.zone) continue;
+      if (chan === 's' && r.zone !== zk()) continue;
       emit('chat', { chan, from: r.name, pid, gm: r.gm, text: chan === 's' && r.hostile ? garble(text) : text, fac: r.fac, lvl: r.level });
     }
     // party invites and accepts
@@ -171,9 +176,11 @@ function onPeers() {
     }
     // party combat sharing (same zone)
     const mate = my.pt && r.pt === my.pt;
-    for (const h of fresh(pid, q.hi, 'hi')) if (mate && r.zone === W.zone) remoteHit(h[1], clamp(+h[2] || 0, 0, 1e9), clamp(+h[3] || 0, 0, 1e9), pid);
-    for (const k of fresh(pid, q.kl, 'kl')) if (mate && r.zone === W.zone) remoteKill(k[1]);
-    for (const h of fresh(pid, q.he, 'he')) if (h[1] === MYID && r.zone === W.zone && !r.hostile && G.me && !G.me.dead) {
+    for (const h of fresh(pid, q.hi, 'hi')) if (mate && r.zone === zk()) remoteHit(h[1], clamp(+h[2] || 0, 0, 1e9), clamp(+h[3] || 0, 0, 1e9), pid);
+    for (const k of fresh(pid, q.kl, 'kl')) if (mate && r.zone === zk()) remoteKill(k[1]);
+    // the party leader's Greater Rift: an invitation, or the rift we are in together
+    if (my.pt && pid === my.pt && pid !== MYID && G.riftNet && !r.hostile) G.riftNet.leader(q, r);
+    for (const h of fresh(pid, q.he, 'he')) if (h[1] === MYID && r.zone === zk() && !r.hostile && G.me && !G.me.dead) {
       if (h[2] > 0) healSelf(clamp(+h[2], 0, S.maxHp)); if (h[3] > 0) G.me.absorb = Math.max(G.me.absorb, clamp(+h[3], 0, S.maxHp));
     }
   }
@@ -184,12 +191,14 @@ function onPeers() {
     if (my.pt === MYID) { my.pm = (my.pm || []).filter(x => alive.has(x) && G.remotes.get(x).pt === MYID); if (!my.pm.length && !G.remotes.size) { } }
     else {
       const L = G.remotes.get(my.pt);
-      const grace = performance.now() - (my.joinT || 0) < 4000;
+      // until the leader's roster shows us, wait up to 12 s for it (their acceptance can take a few seconds to arrive)
+      if (L && L.pt === my.pt && Array.isArray(L.pm) && L.pm.includes(MYID)) my.joinOk = true;
+      const grace = !my.joinOk && performance.now() - (my.joinT || 0) < 12000;
       if (!L || (!grace && (L.pt !== my.pt || !L.pm || !L.pm.includes(MYID)))) { emit('sys', L ? 'You have been removed from the party.' : 'Your party has disbanded.'); my.pt = null; }
     }
   }
   if (my.pt && !my.joinT) my.joinT = performance.now();
-  if (!my.pt) my.joinT = 0;
+  if (!my.pt) { my.joinT = 0; my.joinOk = false; }
   const party = [];
   for (const r of G.remotes.values()) { r.party = !!my.pt && (r.pt === my.pt || r.pid === my.pt) && (my.pt !== MYID || (my.pm || []).includes(r.pid)); if (r.party) party.push(r); }
   const key = party.map(r => r.pid + r.hp + r.level + r.zone + r.dead).join(',') + my.pt;

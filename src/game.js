@@ -1,6 +1,6 @@
 // The hero: stats, levels, items, bags, quests and saves
 import { G, emit, clamp, pick, ri, rr } from './util.js';
-import { CLASSES, RACES, ZONES, CREATURES, QUAL, SLOTS, SLOT_M, ARMOR_M, WEAPONS, PIECE, PREFIX, SUFFIX, MATS, CONSUM, PROFS, MAX_LEVEL, scale, xpNeed, mobXp } from './data.js';
+import { CLASSES, RACES, ZONES, CREATURES, QUAL, SLOTS, SLOT_M, ARMOR_M, WEAPONS, PIECE, PREFIX, SUFFIX, MATS, CONSUM, PROFS, MAX_LEVEL, scale, xpNeed, mobXp, PARAGON_MAX, PARAGON_CATS, paragonNeed, paragonPointsIn } from './data.js';
 import { treeMods, addMods, pointsAt, passivePointsAt, talentTree, PASSIVE_VERSION } from './trees.js';
 
 export let C = null;       // the playing character's saved state
@@ -87,6 +87,8 @@ export function setChar(c) {
   if (!C.bag || C.bag.length !== BAG_SIZE) C.bag = Object.assign(new Array(BAG_SIZE).fill(null), C.bag || []);
   for (const k of ['mats', 'talents', 'profs', 'quests', 'equip']) C[k] = C[k] || {};
   C.passives = C.passives || []; C.buffs = C.buffs || []; C.bars = C.bars || [];
+  C.paragon = C.paragon || { level: 0, xp: 0, pts: {} }; C.paragon.pts = C.paragon.pts || {};
+  C.gr = C.gr || { unlocked: 1, best: 0 };
   // a hero saved on an older passive tree layout gets every passive point back to spend again
   if ((C.passVer || 1) !== PASSIVE_VERSION) { if (C.passives.length) G.passRefund = C.passives.length; C.passives = []; C.passVer = PASSIVE_VERSION; }
   recalc();
@@ -109,6 +111,9 @@ export function recalc() {
   // consumable buffs use fractions (0.1 = 10%), crit and haste in points
   for (const b of C.buffs) if (b.mod) for (const k in b.mod) m[k] = (m[k] || 0) + (k === 'crit' || k === 'haste' ? b.mod[k] : b.mod[k] * 100);
   for (const b of (G.auras || [])) if (b.mod) addMods(m, b.mod, 1);
+  // Paragon points: flat primary stat and stamina, percentages for the rest
+  const PG = (C.paragon && C.paragon.pts) || {};
+  for (const cat of PARAGON_CATS) for (const st of cat.stats) if (!st.flat && PG[st.id]) m[st.id] = (m[st.id] || 0) + PG[st.id] * st.per;
   let pri = 10 * sc, sta = 10 * sc, armor = 0, crit = 0, haste = 0, vers = 0, wdps = 1.5 * sc, wspeed = K.swing;
   for (const s of SLOTS) {
     const it = C.equip[s]; if (!it) continue;
@@ -118,6 +123,7 @@ export function recalc() {
     if (s === 'main' && it.dps) { wdps = it.dps; wspeed = it.speed; }
   }
   S.mods = m;
+  pri += (PG.pri || 0) * 10; sta += (PG.sta || 0) * 10;
   S.pri = Math.round(pri * (1 + (m.pri || 0) / 100));
   S.sta = Math.round(sta * (1 + (m.sta || 0) / 100));
   S.maxHp = Math.round(S.sta * 10 * (1 + (m.hp || 0) / 100) * (K.role === 'Tank' ? 1.3 : 1));
@@ -139,6 +145,7 @@ export function recalc() {
   S.leech = (m.leech || 0) / 100; S.dot = 1 + (m.dot || 0) / 100; S.aoe = 1 + (m.aoe || 0) / 100; S.crd = 2 + (m.crd || 0) / 100;
   S.absorb = 1 + (m.absorb || 0) / 100; S.threat = 1 + (m.threat || 0) / 100;
   S.mdmg = 1 + (m.mdmg || 0) / 100; S.mhp = 1 + (m.mhp || 0) / 100;
+  S.goldFind = 1 + (m.gold || 0) / 100;
   S.res = CLASSES[C.cls].res;
   S.ilvl = Math.round(SLOTS.reduce((s, k) => s + (C.equip[k]?.ilvl || 0), 0) / SLOTS.length);
   if (C.hp != null) C.hp = Math.min(C.hp, S.maxHp);
@@ -150,9 +157,10 @@ export const abilMod = id => (S.mods && S.mods['a.' + id] || 0) / 100;
 export const talentFree = () => pointsAt(C.level) - Object.values(C.talents).reduce((a, b) => a + b, 0);
 export const passiveFree = () => passivePointsAt(C.level) - C.passives.length; // two passive points per level
 export function gainXp(n, why) {
-  if (C.level >= MAX_LEVEL) return;
   if (G.world && G.world.until > Date.now() && n > 0) n *= G.world.xp || 1;
   n = Math.round(n);
+  if (!(n > 0) || !Number.isFinite(n)) return;
+  if (C.level >= MAX_LEVEL) return gainParagonXp(n, why);
   C.xp += n;
   emit('xp', n, why);
   while (C.level < MAX_LEVEL && C.xp >= xpNeed(C.level)) {
@@ -160,8 +168,31 @@ export function gainXp(n, why) {
     recalc(); C.hp = S.maxHp;
     emit('level', C.level);
   }
-  if (C.level >= MAX_LEVEL) C.xp = 0;
+  if (C.level >= MAX_LEVEL) { const extra = C.xp; C.xp = 0; if (extra > 0) gainParagonXp(extra, why, true); }
 }
+// ---------- Paragon ----------
+export function gainParagonXp(n, why, quiet) {
+  const P = C.paragon; if (P.level >= PARAGON_MAX || !(n > 0) || !Number.isFinite(n)) return;
+  P.xp += n; if (!quiet) emit('xp', n, why, true);
+  let up = 0;
+  while (P.level < PARAGON_MAX && P.xp >= paragonNeed(P.level)) { P.xp -= paragonNeed(P.level); P.level++; up++; }
+  if (P.level >= PARAGON_MAX) P.xp = 0;
+  if (up) { recalc(); emit('paragon', P.level, up); }
+}
+export const paragonEarned = ci => paragonPointsIn(C.paragon.level, ci);
+export const paragonSpent = ci => PARAGON_CATS[ci].stats.reduce((s, st) => s + (C.paragon.pts[st.id] || 0), 0);
+export const paragonFree = ci => paragonEarned(ci) - paragonSpent(ci);
+export const paragonFreeAll = () => [0, 1, 2, 3].reduce((s, ci) => s + paragonFree(ci), 0);
+// add (or with a negative n, take back) up to |n| points; caps and free points limit it. Returns the change.
+export function paragonAdd(ci, id, n) {
+  const st = PARAGON_CATS[ci].stats.find(s => s.id === id); if (!st) return 0;
+  const cur = C.paragon.pts[id] || 0;
+  const k = n > 0 ? Math.min(n, paragonFree(ci), st.cap ? st.cap - cur : Infinity) : Math.max(n, -cur);
+  if (!k) return 0;
+  C.paragon.pts[id] = cur + k; recalc();
+  return k;
+}
+export function paragonReset(ci) { for (const st of PARAGON_CATS[ci].stats) delete C.paragon.pts[st.id]; recalc(); }
 export function mobXpFor(mlvl, elite) {
   const d = mlvl - C.level;
   if (d <= -6) return 0;

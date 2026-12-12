@@ -96,6 +96,8 @@ export function solidAt(x, z, y) {
 // ---------- layout ----------
 function layout(id) {
   const Z = ZONES[id], r = mulberry32(Z.seed * 977);
+  // a Greater Rift is open ground: no lake, no camps, no roads
+  if (Z.rift) { LK = { x: 9999, z: 9999, r: 1 }; CAMPS = []; PATHS = []; return; }
   const base = r() * Math.PI * 2;
   LK = { x: Math.cos(base + Math.PI) * 112, z: Math.sin(base + Math.PI) * 112, r: 36 };
   if (Z.look.coast) LK = { x: -120, z: 120, r: 26 };
@@ -650,7 +652,7 @@ function buildTown(scene, Z) {
   }
   // NPC spots around the plaza, in front of buildings
   const sp = (a, d) => ({ x: Math.cos(a) * d, z: Math.sin(a) * d, yaw: Math.atan2(-Math.cos(a), -Math.sin(a)) });
-  Object.assign(spots, { quest: sp(0.25, 6.5), quest2: sp(3.6, 6.5), vendor: sp(1.35, 8.3), trainer: sp(4.6, 9), flight: sp(5.5, 11.5), inn: sp(2.6, 9) });
+  Object.assign(spots, { quest: sp(0.25, 6.5), quest2: sp(3.6, 6.5), vendor: sp(1.35, 8.3), trainer: sp(4.6, 9), flight: sp(5.5, 11.5), inn: sp(2.6, 9), rift: sp(0.8, 12.5) });
 }
 
 // ---------- camps ----------
@@ -729,6 +731,21 @@ function buildNodes(scene, Z, rng) {
 }
 export function setNode(n, alive) { n.alive = alive; n.obj.visible = alive; n.t = alive ? 0 : n.kind === 'crate' ? 40 : 90; }
 
+// the rift entrance: a ring of glowing pillars where you arrive and return after a fall
+function buildRiftEntrance(scene) {
+  const g = own(new THREE.Group()); scene.add(g);
+  const stone = new THREE.MeshStandardMaterial({ color: '#2a2436', roughness: 0.8 });
+  const glow = new THREE.MeshStandardMaterial({ color: '#c890ff', emissive: '#a060ff', emissiveIntensity: 2.2, roughness: 0.3 });
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2, x = Math.cos(a) * 11, z = Math.sin(a) * 11, y = terrainHeight(x, z);
+    const p = new THREE.Mesh(boxGeo(1.2, 6, 1.2), stone); p.position.set(x, y + 3, z); p.rotation.y = -a; p.castShadow = true; g.add(p);
+    const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), glow); c.position.set(x, y + 6.8, z); g.add(c);
+    addCollider({ x, z, r: 0.9 });
+  }
+  const L = new THREE.PointLight(0xb070ff, 40, 30, 1.6); L.position.set(0, terrainHeight(0, 0) + 5, 0); g.add(L);
+  W.fires = [];
+}
+
 // ---------- build / tear down ----------
 export async function buildZone(id, scene, renderer, quality, step = async () => {}) {
   for (const o of zoneObjs) { scene.remove(o); o.traverse?.(c => { if (c.geometry) c.geometry.dispose(); if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach(m => m.dispose()); }); if (o.dispose) o.dispose(); }
@@ -749,9 +766,12 @@ export async function buildZone(id, scene, renderer, quality, step = async () =>
   buildTrees(scene, rng);
   await step('Raising the forests…', 0.5);
   buildRocks(scene, rng);
-  buildTown(scene, ZONES[id]);
-  buildCamps(scene, ZONES[id], rng);
-  buildNodes(scene, ZONES[id], rng);
+  if (ZONES[id].rift) { nodes.length = 0; buildRiftEntrance(scene); }
+  else {
+    buildTown(scene, ZONES[id]);
+    buildCamps(scene, ZONES[id], rng);
+    buildNodes(scene, ZONES[id], rng);
+  }
   buildGrass(scene, quality === 'low' ? 26000 : quality === 'medium' ? 60000 : quality === 'high' ? 110000 : 160000);
   W.envT = 99;
 }

@@ -18,6 +18,8 @@ import { initNet, updateNet, leaveWorld } from './net.js';
 import { initLobby, renderLobby, showSelect, showCreate, gearOf } from './create.js';
 import { initAudio, updateAudio, sfx, setVolumes } from './audio.js';
 import { initAdmin, toggleAdmin } from './admin.js';
+import { R as RIFT, updateRift, riftZoneKey } from './rift.js';
+import { initEndgameUI, updateEndgameHUD } from './endgame-ui.js';
 import { loadAccount, showAccountScreen, renderAccountBar, account, isUnlocked, logOutAccount } from './account.js';
 
 Object.assign(G.settings, { quality: 'high', sens: 1, fov: 70, vol: 0.8, music: 0.4, invertY: false, scale: 1 });
@@ -46,7 +48,7 @@ async function boot() {
   scene = new THREE.Scene(); G.scene = scene;
   camera = new THREE.PerspectiveCamera(G.settings.fov, innerWidth / innerHeight, 0.08, 5000); G.camera = camera;
   scene.add(camera);
-  initFx(scene); initCombat(scene); initPlayer(camera); initUI(); initLobby(renderer);
+  initFx(scene); initCombat(scene); initPlayer(camera); initUI(); initEndgameUI(); initLobby(renderer);
   progress('Polishing the starlight…', 0.2);
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 0 });
   composer = new EffectComposer(renderer, rt);
@@ -140,7 +142,8 @@ async function enterWorld(save) {
   G.mode = 'loading';
   setChar(JSON.parse(JSON.stringify(save)));
   if (!C.bars.some(b => b && b.c)) { C.bars[10] = { c: 'hpot1' }; C.bars[11] = { c: 'bread' }; }
-  if (!ZONES[C.zone]) C.zone = RACES[C.race].zone;
+  if (!ZONES[C.zone] || ZONES[C.zone].rift) C.zone = RACES[C.race].zone;
+  RIFT.active = false; G.zoneKey = null;
   await loadZone(C.zone);
   const [g, w] = gearOf(C);
   makePlayer({ ...C.look, race: C.race }, g, w);
@@ -178,13 +181,16 @@ async function travel(zone, at) {
   $('loading').classList.remove('hidden');
   closeAll(); setTarget(null);
   const me = G.me; scene.remove(me.model.root);
+  const rift = zone === 'rift';
   await loadZone(zone);
-  C.zone = zone;
+  // a rift is never saved as your zone: closing the game inside one puts you back where you came from
+  if (!rift) C.zone = zone;
+  G.zoneKey = rift ? riftZoneKey() : null;
   scene.add(me.model.root);
   if (at) placePlayer(at.x, at.z, 0); else placePlayer(spots.flight.x * 0.6, spots.flight.z * 0.6, Math.atan2(-spots.flight.x, -spots.flight.z));
   $('loading').classList.add('hidden');
   G.mode = 'world';
-  zoneBanner(W.Z.name, `${W.Z.sub} · ${RACES[W.Z.race].name} lands`);
+  zoneBanner(W.Z.name, rift ? `${RIFT.leader ? 'With ' + RIFT.leaderName + '\'s party · ' : ''}15 minutes on the clock` : `${W.Z.sub} · ${RACES[W.Z.race].name} lands`);
   saveChar(true);
 }
 on('travel', (z, at) => travel(z, at));
@@ -219,7 +225,7 @@ function bindInput() {
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'world') saveChar(true); });
   addEventListener('pagehide', () => { if (G.mode === 'world') saveChar(true); });
-  setInterval(() => { if (G.mode === 'world') { if (G.me) { C.pos = [+G.me.pos.x.toFixed(2), +G.me.pos.y.toFixed(2), +G.me.pos.z.toFixed(2)]; C.yaw = G.me.yaw; } saveChar(); } }, 15000);
+  setInterval(() => { if (G.mode === 'world') { if (G.me && !W.Z.rift) { C.pos = [+G.me.pos.x.toFixed(2), +G.me.pos.y.toFixed(2), +G.me.pos.z.toFixed(2)]; C.yaw = G.me.yaw; } saveChar(); } }, 15000);
 }
 
 // ---------- loop ----------
@@ -233,17 +239,19 @@ function loop() {
   updatePlayer(dt);
   camera.updateMatrixWorld();
   updateCombat(dt);
+  updateRift(dt);
   updateEnemies(dt, camera);
   updateNPCs(dt);
   updateNet(dt);
   tickBuffs(dt);
   C.played = (C.played || 0) + dt;
-  if (G.me) { C.pos = [G.me.pos.x, G.me.pos.y, G.me.pos.z]; C.yaw = G.me.yaw; }
+  if (G.me && !W.Z.rift) { C.pos = [G.me.pos.x, G.me.pos.y, G.me.pos.z]; C.yaw = G.me.yaw; }
   updateWorld(dt, camera, scene);
   fireT += dt;
   for (const f of W.fires || []) { if (camera.position.distanceTo(new THREE.Vector3(f.x, f.y, f.z)) < 90) fire(f.x, f.y, f.z, f.s); }
   updateFx(dt, camera);
   updateHUD(dt, camera);
+  updateEndgameHUD();
   updateAudio(dt, W.night, false);
   grade.uniforms.uTime.value = G.t % 100;
   grade.uniforms.uLow.value = G.me.dead ? 1 : clamp(1 - C.hp / S.maxHp / 0.3, 0, 1);

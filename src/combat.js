@@ -1,9 +1,9 @@
 // Enemies, NPCs, abilities, auras, damage, loot and gathering
 import * as THREE from 'three';
 import { G, emit, on, clamp, rr, ri, pick, mulberry32, wrapAngle } from './util.js';
-import { CLASSES, CREATURES, ZONES, RES, CONSUM, MATS, PROFS, RACES, scale, MINIONS, MINION_KEYS, ALL_MINION_KEYS, minionCap } from './data.js';
+import { CLASSES, CREATURES, ZONES, RES, CONSUM, MATS, PROFS, RACES, scale, MINIONS, MINION_KEYS, ALL_MINION_KEYS, minionCap, MAX_LEVEL, grHp, grDmg, grXp, grItemLevel, grLegendary } from './data.js';
 import { hasUnlock } from './trees.js';
-import { C, S, recalc, gainXp, mobXpFor, addGold, addItem, addMat, randomLoot, questProgress, abilMod, useConFromBag, addBuff, skillUp, countCon } from './game.js';
+import { C, S, recalc, gainXp, mobXpFor, addGold, addItem, addMat, randomLoot, makeItem, questProgress, abilMod, useConFromBag, addBuff, skillUp, countCon } from './game.js';
 import { terrainHeight, collide, W, nodes, setNode, spots, inWater, WATER } from './world.js';
 import { buildCharacter, buildCreature, animateCharacter, animateCreature, playAttack } from './model.js';
 import * as FX from './fx.js';
@@ -46,20 +46,21 @@ function makeEnemy(i, key, lvl, x, z, opt = {}) {
   return e;
 }
 const NPC_ROLE = {
-  quest: { title: 'Quartermaster' }, quest2: { title: 'Warden' }, vendor: { title: 'Provisioner' }, trainer: { title: 'Profession Trainer' }, flight: { title: 'Flight Master' }, inn: { title: 'Innkeeper' },
+  quest: { title: 'Quartermaster' }, quest2: { title: 'Warden' }, vendor: { title: 'Provisioner' }, trainer: { title: 'Profession Trainer' }, flight: { title: 'Flight Master' }, inn: { title: 'Innkeeper' }, rift: { title: 'Riftwarden' },
 };
 const NPC_NAMES = {
-  valeborn: ['Captain Merrow', 'Warden Elsie Thorn', 'Tobin Haywright', 'Master Corwin', 'Skymaster Hale', 'Old Bessa'],
-  stoneborn: ['Thane Durgrim', 'Warden Helga Ironvein', 'Bram Copperpot', 'Master Orla Deepforge', 'Skymaster Kordi', 'Mother Brunhild'],
-  grimtusk: ['Warchief Ragna', 'Warden Throk', 'Grezza the Trader', 'Master Urgal', 'Windrider Mok', 'Old Gruna'],
-  duskborn: ['Lady Ysolde', 'Warden Caelith', 'Sethra Moonmarket', 'Master Ilvaris', 'Nightwing Aelor', 'Mistress Vael'],
-  vulpin: ['Elder Rusk', 'Warden Pippa Quickpaw', 'Fennick the Peddler', 'Master Tamsin', 'Gliderkeeper Wren', 'Granny Bramble'],
-  lumari: ['Prism-Keeper Aule', 'Warden Seraphine', 'Tidetrader Nim', 'Master Coralis', 'Skymaster Lyr', 'Hostess Ondine'],
+  valeborn: ['Captain Merrow', 'Warden Elsie Thorn', 'Tobin Haywright', 'Master Corwin', 'Skymaster Hale', 'Old Bessa', 'Riftwarden Aldous'],
+  stoneborn: ['Thane Durgrim', 'Warden Helga Ironvein', 'Bram Copperpot', 'Master Orla Deepforge', 'Skymaster Kordi', 'Mother Brunhild', 'Riftwarden Brokk'],
+  grimtusk: ['Warchief Ragna', 'Warden Throk', 'Grezza the Trader', 'Master Urgal', 'Windrider Mok', 'Old Gruna', 'Riftwarden Zuga'],
+  duskborn: ['Lady Ysolde', 'Warden Caelith', 'Sethra Moonmarket', 'Master Ilvaris', 'Nightwing Aelor', 'Mistress Vael', 'Riftwarden Nyxa'],
+  vulpin: ['Elder Rusk', 'Warden Pippa Quickpaw', 'Fennick the Peddler', 'Master Tamsin', 'Gliderkeeper Wren', 'Granny Bramble', 'Riftwarden Sorrel'],
+  lumari: ['Prism-Keeper Aule', 'Warden Seraphine', 'Tidetrader Nim', 'Master Coralis', 'Skymaster Lyr', 'Hostess Ondine', 'Riftwarden Iridia'],
 };
 export function spawnZone() {
   for (const e of enemies) scene.remove(e.model.root);
   for (const n of npcs) scene.remove(n.model.root);
   enemies.length = 0; npcs.length = 0; guards.clear(); G.target = null; G.loot = null;
+  if (ZONES[W.zone].rift) return; // a Greater Rift fills itself with monsters as you go (rift.js)
   const Z = ZONES[W.zone], rng = mulberry32(Z.seed * 101);
   let i = 0;
   W.camps.forEach((c, ci) => {
@@ -80,11 +81,11 @@ export function spawnZone() {
   }
   // town folk
   const race = Z.race, names = NPC_NAMES[race];
-  ['quest', 'quest2', 'vendor', 'trainer', 'flight', 'inn'].forEach((role, k) => {
+  ['quest', 'quest2', 'vendor', 'trainer', 'flight', 'inn', 'rift'].forEach((role, k) => {
     const sp = spots[role]; if (!sp) return;
     const R = RACES[race];
     const P = buildCharacter({ race, skin: R.skins[k % R.skins.length], hair: R.hairs[(k + 1) % R.hairs.length], hairStyle: k % 4, body: k % 2 },
-      { chest: { type: k % 2 ? 'cloth' : 'leather', col: ['#5a3a7a', '#2a4a6a', '#7a5a2a', '#3a5a3a', '#6a2a2a', '#4a4a6a'][k] }, legs: { type: 'leather', col: '#3a2a1e' }, feet: { type: 'leather', col: '#2a1a10' }, shoulders: role === 'quest2' ? { type: 'plate', col: '#8a8f9a' } : null, head: role === 'quest2' ? { type: 'plate', col: '#8a8f9a' } : null },
+      { chest: { type: k % 2 ? 'cloth' : 'leather', col: ['#5a3a7a', '#2a4a6a', '#7a5a2a', '#3a5a3a', '#6a2a2a', '#4a4a6a', '#3a1a5a'][k] }, legs: { type: 'leather', col: '#3a2a1e' }, feet: { type: 'leather', col: '#2a1a10' }, shoulders: role === 'quest2' ? { type: 'plate', col: '#8a8f9a' } : null, head: role === 'quest2' ? { type: 'plate', col: '#8a8f9a' } : null },
       { main: role === 'quest2' ? { type: 'sword', col: '#c0c4cc', q: 2 } : role === 'trainer' ? { type: 'mace', col: '#a08a5a', q: 1 } : null });
     const y = terrainHeight(sp.x, sp.z);
     P.root.position.set(sp.x, y, sp.z); P.root.rotation.y = sp.yaw;
@@ -172,6 +173,17 @@ export function makePlayer(look, gear, weapons) {
   return me;
 }
 // the game master's spawn: a one-off creature that never respawns
+// a Greater Rift monster: always level 420 (never scaled by Paragon); only the rift level makes it tougher
+export function spawnRiftEnemy(id, key, x, z, opt, gr) {
+  if (enemies.some(e => e.id === id)) return null;
+  const def = CREATURES[key]; if (!def) return null;
+  const e = makeEnemy(0, key, MAX_LEVEL, x, z, { camp: -3, elite: !!opt.elite && !def.boss });
+  e.id = id; e.rift = true; e.guardian = !!opt.guardian; e.noRespawn = true; e.respawn = 1e9; e.bornAt = performance.now(); e.aggroR = 24;
+  e.maxHp = e.hp = Math.round(e.maxHp * grHp(gr)); e.dmg *= grDmg(gr);
+  if (e.guardian) e.name = 'Rift Guardian ' + e.name;
+  return e;
+}
+export function removeEnemy(e) { const i = enemies.indexOf(e); if (i < 0) return; scene.remove(e.model.root); enemies.splice(i, 1); if (G.target === e) setTarget(null); }
 export function adminSpawn(key, lvl, x, z) { const e = makeEnemy(8000 + Math.floor(Math.random() * 99999), key, lvl, x, z, { camp: -2 }); e.noRespawn = true; e.respawn = 1e9; return e; }
 export const inCombat = () => combatT > 0;
 export function setCombat() { combatT = 5; }
@@ -229,7 +241,7 @@ export function killEnemy(e, byMe, fromNet) {
   // credit: we must have hit it, or be grouped with whoever did and close by
   const near = e.pos.distanceTo(G.me.pos) < 70;
   if ((e.tagged || (fromNet && near)) && !G.me.dead) {
-    gainXp(mobXpFor(e.level, e.elite || e.boss) * (e.boss ? 4 : 1), 'kill');
+    gainXp(mobXpFor(e.level, e.elite || e.boss) * (e.boss ? 4 : 1) * (e.rift && G.rift && G.rift.active ? grXp(G.rift.gr) : 1), 'kill');
     questProgress('kill', e.key); questProgress('collect', e.baseKey);
     e.loot = makeLoot(e);
     e.skinnable = e.beast && !!C.profs.skinning;
@@ -238,10 +250,13 @@ export function killEnemy(e, byMe, fromNet) {
   emit('kill', e);
 }
 function makeLoot(e) {
-  const L = [], lvl = e.level, lm = G.world && G.world.until > Date.now() ? G.world.loot || 1 : 1;
+  const L = [], lvl = e.rift && G.rift ? grItemLevel(G.rift.gr) : e.level, lm = G.world && G.world.until > Date.now() ? G.world.loot || 1 : 1;
   e.coin = lm * Math.round(scale(lvl) * rr(4, 9) * (e.boss ? 20 : e.elite ? 5 : 1) * (e.def.kind === 'humanoid' ? 1.6 : 1));
   const gearCh = e.boss ? 1 : e.elite ? 1 : 0.14;
+  e.coin = Math.round(e.coin * (S.goldFind || 1));
   for (let k = 0; k < lm; k++) if (Math.random() < gearCh) L.push(randomLoot(lvl, C.cls, e.boss ? 40 : e.elite ? 25 : 0));
+  // rift gear can come out Legendary; the deeper the rift, the likelier
+  if (e.rift && G.rift) for (let k = 0; k < L.length; k++) if (L[k].slot && Math.random() < grLegendary(G.rift.gr)) L[k] = makeItem(L[k].slot, { ilvl: lvl, q: 5, cls: C.cls });
   if (e.boss) L.push(randomLoot(lvl + 1, C.cls, 35));
   const k = e.def.kind;
   if (k === 'humanoid' && Math.random() < 0.55) L.push({ mat: 'cloth1', n: ri(1, 3) });
@@ -308,6 +323,7 @@ function die() {
 export function releaseSpirit() {
   const me = G.me; me.dead = false;
   C.hp = Math.round(S.maxHp * 0.5); C.res = S.res === 'rage' ? 0 : 60;
+  if (W.Z && W.Z.rift && G.riftRespawn) { G.riftRespawn(me); emit('msg', 'You return to the rift entrance. The clock loses five seconds.', 'warn'); emit('respawn'); return; }
   me.pos.set(spots.inn.x + 1.5, terrainHeight(spots.inn.x, spots.inn.z) + 0.1, spots.inn.z + 1.5);
   emit('msg', 'You return to town, shaken but alive.', 'quest'); emit('respawn');
 }
@@ -637,7 +653,7 @@ function pickTarget(e) {
   for (const [who, v] of e.threat) {
     if (minionMap.has(who)) { if (v > bv) { bv = v; best = who; } continue; }
     if (who[0] === 'g' && guards.has(who)) { if (v > bv) { bv = v; best = who; } continue; }
-    if (who === 'me') { if (G.me.dead) continue; } else { const r = G.remotes.get(who); if (!r || r.dead || r.zone !== W.zone) { e.threat.delete(who); continue; } }
+    if (who === 'me') { if (G.me.dead) continue; } else { const r = G.remotes.get(who); if (!r || r.dead || r.zone !== (G.zoneKey || W.zone)) { e.threat.delete(who); continue; } }
     if (v > bv) { bv = v; best = who; }
   }
   if (!best) return null;
@@ -666,7 +682,7 @@ export function updateEnemies(dt, cam) {
     let spd = 0;
     if (e.state === 'idle') {
       // aggro on sight; much lower level hostiles leave you alone
-      const rad = clamp(10 + (e.level - C.level) * 1.2, 4, 20) * (e.boss ? 1.4 : 1);
+      const rad = e.aggroR || clamp(10 + (e.level - C.level) * 1.2, 4, 20) * (e.boss ? 1.4 : 1);
       if (!me.dead && dme < rad && Math.abs(me.pos.y - e.pos.y) < 8 && !G.stealth) { aggro(e); e.threat.set('me', 1); sfx(e.def.kind === 'quad' ? 'growl' : 'growl'); }
       else {
         e.wander -= dt;
@@ -726,7 +742,10 @@ function bossMechanics(e, tgt, dt) {
   if (!e.adds && e.hp < e.maxHp * 0.5) {
     e.adds = true; emit('msg', `${e.name} calls for aid!`, 'warn');
     const Z = ZONES[W.zone];
-    for (let k = 0; k < 2; k++) { const a = rr(0, 6.28), add = makeEnemy(9000 + Math.floor(Math.random() * 999), Z.foes[4], 10, e.pos.x + Math.cos(a) * 6, e.pos.z + Math.sin(a) * 6, { camp: -2 }); add.state = 'chase'; add.threat.set('me', 1); add.respawn = -1e10; add.noRespawn = true; }
+    for (let k = 0; k < 2; k++) { const a = rr(0, 6.28), ax = e.pos.x + Math.cos(a) * 6, az = e.pos.z + Math.sin(a) * 6;
+      // in a rift the helpers are rift monsters, and only the game running the rift summons them
+      if (e.rift) { if (G.rift && G.rift.leader) continue; const ra = spawnRiftEnemy(`${e.id}-a${k}${Date.now() % 100000}`, Z.foes[4], ax, az, {}, G.rift ? G.rift.gr : 1); if (ra) { ra.state = 'chase'; ra.threat.set('me', 1); } continue; }
+      const add = makeEnemy(9000 + Math.floor(Math.random() * 999), Z.foes[4], 10, ax, az, { camp: -2 }); add.state = 'chase'; add.threat.set('me', 1); add.respawn = -1e10; add.noRespawn = true; }
   }
 }
 function turn(a, b, k) { const d = wrapAngle(b - a); return a + clamp(d, -k, k); }

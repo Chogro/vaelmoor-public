@@ -1,6 +1,7 @@
 // The HUD, chat, and every window: character, bags, spellbook, talents, passives, professions, quests, map, social, NPCs
 import * as THREE from 'three';
 import { G, on, emit, esc, clamp } from './util.js';
+import { PARAGON_MAX, paragonNeed } from './data.js';
 import { CLASSES, RACES, FACTIONS, ZONES, ZONE_IDS, RES, QUAL, SLOTS, SLOT_NAME, WEAPONS, MATS, CONSUM, PROFS, RECIPES, PRIMARY_PROF_MAX, CREATURES, zoneFaction, hostileFactions, xpNeed, MAX_LEVEL, scale } from './data.js';
 import { C, S, recalc, equipFromBag, unequip, addGold, addItem, addMat, fmtMoney, countCon, zoneQuests, questAvailable, questReady, acceptQuest, completeQuest, questChoices, questRewardXp, questRewardGold, questProgress, questById, talentFree, passiveFree, learnProf, unlearnProf, skillUp, makeItem, canWearType, itemStatFor, primaryProfs, BAG_SIZE } from './game.js';
 import { hasUnlock, talentTree, passiveTree, canTalent, canUntalent, canPassive, canUnpassive, passivePath, passiveEffect, modText, branchSpent, tierReq, POINTS_TOTAL, PASSIVE_TOTAL } from './trees.js';
@@ -14,6 +15,8 @@ import { sfx, setVolumes } from './audio.js';
 const $ = id => document.getElementById(id);
 const tipEl = () => $('tip');
 let HUD = false;
+// a zone's name, or "Greater Rift" for a player inside one
+const zoneLabel = z => ZONES[z]?.name || (String(z || '').startsWith('rift-') ? 'Greater Rift' : '');
 export function hudVisible(v) { HUD = v; $('hud').classList.toggle('hidden', !v); if (!v) closeAll(); }
 
 // ---------- settings ----------
@@ -156,7 +159,7 @@ export function initUI() {
     s.addEventListener('drop', ev => { ev.preventDefault(); const d = ev.dataTransfer.getData('text/plain'); if (!d) return; const [k, v] = d.split(':'); const prev = C.bars[i]; C.bars[i] = k === 'a' ? { a: v } : { c: v }; if (dragFrom >= 0 && dragFrom !== i) C.bars[dragFrom] = prev; dragFrom = -2; renderBars(); });
   }
   // micro menu
-  const M = [['C', 'char', 'Character (C)'], ['B', 'bags', 'Bags (B)'], ['U', 'book', 'Spellbook (U)'], ['N', 'talents', 'Talents (N)'], ['P', 'passive', 'Passive tree (P)'], ['K', 'prof', 'Professions (K)'], ['L', 'quests', 'Quest log (L)'], ['M', 'map', 'Map (M)'], ['O', 'social', 'Social and party (O)'], ['☰', 'menu', 'Game menu (Esc)']];
+  const M = [['C', 'char', 'Character (C)'], ['B', 'bags', 'Bags (B)'], ['U', 'book', 'Spellbook (U)'], ['N', 'talents', 'Talents (N)'], ['P', 'passive', 'Passive tree (P)'], ['G', 'paragon', 'Paragon (G)'], ['K', 'prof', 'Professions (K)'], ['L', 'quests', 'Quest log (L)'], ['M', 'map', 'Map (M)'], ['O', 'social', 'Social and party (O)'], ['☰', 'menu', 'Game menu (Esc)']];
   $('menu').innerHTML = M.map(([k, id, t]) => `<button data-w="${id}" data-tip="txt|${t}" aria-label="${t}">${k}</button>`).join('');
   $('menu').onclick = ev => { const b = ev.target.closest('button'); if (b) toggle(b.dataset.w); };
   on('adminReady', () => { if ($('menu').querySelector('[data-w="admin"]')) return; $('menu').insertAdjacentHTML('afterbegin', `<button data-w="admin" data-tip="txt|Game master panel (F10). Only you can see this." aria-label="Game master panel" style="color:#ff9a5a">★</button>`); });
@@ -201,7 +204,7 @@ function chatCommand(t) {
   if (['leave', 'leaveparty'].includes(cmd)) return leaveParty();
   if (['dance', 'wave', 'cheer', 'sit'].includes(cmd)) { const a = G.me.model.anim; a.emote = cmd; a.emoteT = 0; sendEmote(cmd); chatLine('c-e', `You ${cmd === 'sit' ? 'sit down' : cmd}.`, 'all'); return; }
   if (cmd === 'roll') { const n = Math.floor(Math.random() * 100) + 1; return say('s', `rolls ${n} (1-100)`); }
-  if (cmd === 'who') { const l = net.online; return sys(l.length ? `${l.length} other player${l.length > 1 ? 's' : ''} online: ` + l.map(o => `${o.name} (${o.level} ${CLASSES[o.cls].name}, ${ZONES[o.zone]?.name || '?'})`).join(', ') : 'No other players are online right now.'); }
+  if (cmd === 'who') { const l = net.online; return sys(l.length ? `${l.length} other player${l.length > 1 ? 's' : ''} online: ` + l.map(o => `${o.name} (${o.level} ${CLASSES[o.cls].name}, ${zoneLabel(o.zone) || '?'})`).join(', ') : 'No other players are online right now.'); }
   if (['help', '?'].includes(cmd)) return sys('Commands: /s say, /p party, /g general, /w name message, /r reply, /invite name, /leave, /who, /roll, /dance, /wave, /cheer, /sit');
   sys('Unknown command. Type /help.');
 }
@@ -223,7 +226,7 @@ function bindEvents() {
     else chatLine(kind === 'warn' ? 'c-sys' : kind === 'lvl' ? 'c-loot' : kind === 'quest' ? 'c-sys' : 'c-loot', esc(t), 'sys');
   });
   on('err', t => { $('err').textContent = t; errT = 2; });
-  on('xp', (n, why) => { if (n > 0 && G.me) chatLine('c-xp', `You gain ${n} experience${why === 'quest' ? ' from the quest' : ''}.`, 'sys'); });
+  on('xp', (n, why, para) => { if (n > 0 && G.me) chatLine('c-xp', `You gain ${n.toLocaleString('en-US')} ${para ? 'Paragon ' : ''}experience${why === 'quest' ? ' from the quest' : why === 'rift' ? ' for completing the rift' : ''}.`, 'sys'); });
   on('level', L => {
     sys(`Congratulations, you have reached level ${L}! You gained a talent point and two passive points.`); sfx('level');
     for (const a of CLASSES[C.cls].abil) if (a.lvl === L) { sys(`You have learned a new ability: ${a.name}.`); if (!C.bars.some(b => b && b.a === a.id)) { const i = C.bars.findIndex((b, k) => !b && k < 10); if (i >= 0) C.bars[i] = { a: a.id }; } }
@@ -342,7 +345,7 @@ function updateFrames() {
 }
 function renderParty() {
   const P = net.party;
-  $('party').innerHTML = P.map(r => `<div class="pm ${G.target === r ? 'tgt' : ''}" data-pid="${esc(r.pid)}"><div class="fname"><span style="color:${CLASSES[r.cls].col}">${esc(r.name)}</span> <span class="dim">${r.level}${r.zone !== W.zone ? ' · ' + esc(ZONES[r.zone]?.name || 'away') : ''}</span>${isLeader() && r.pid ? '' : ''}</div><div class="bar hp sm"><i style="transform:scaleX(${r.hp / 100})"></i></div></div>`).join('');
+  $('party').innerHTML = P.map(r => `<div class="pm ${G.target === r ? 'tgt' : ''}" data-pid="${esc(r.pid)}"><div class="fname"><span style="color:${CLASSES[r.cls].col}">${esc(r.name)}</span> <span class="dim">${r.level}${r.zone !== W.zone ? ' · ' + esc(zoneLabel(r.zone) || 'away') : ''}</span>${isLeader() && r.pid ? '' : ''}</div><div class="bar hp sm"><i style="transform:scaleX(${r.hp / 100})"></i></div></div>`).join('');
   for (const d of $('party').children) d.onclick = () => { const r = G.remotes.get(d.dataset.pid); if (r) setTarget(r); renderParty(); };
 }
 let buffKey = '';
@@ -638,13 +641,13 @@ function buildWindows() {
     const on = net.state === 'on';
     let h = `<div class="lab">Party</div>`;
     if (inParty()) {
-      h += `<div class="list">` + [{ name: C.name + ' (you)', level: C.level, cls: C.cls, me: 1 }, ...net.party].map(r => `<div class="it"><b style="color:${CLASSES[r.cls].col}">${esc(r.name)}</b><span class="dim">${r.level} ${CLASSES[r.cls].name}${r.zone && r.zone !== W.zone ? ' · ' + esc(ZONES[r.zone]?.name || '') : ''}</span><span style="flex:1"></span>${isLeader() && !r.me ? `<button class="btn sm red" data-kick="${esc(r.pid)}">Remove</button>` : ''}</div>`).join('') + `</div><button class="btn sm red" id="btnLeave" style="margin-top:6px">${isLeader() ? 'Disband party' : 'Leave party'}</button>`;
+      h += `<div class="list">` + [{ name: C.name + ' (you)', level: C.level, cls: C.cls, me: 1 }, ...net.party].map(r => `<div class="it"><b style="color:${CLASSES[r.cls].col}">${esc(r.name)}</b><span class="dim">${r.level} ${CLASSES[r.cls].name}${r.zone && r.zone !== W.zone ? ' · ' + esc(zoneLabel(r.zone) || '') : ''}</span><span style="flex:1"></span>${isLeader() && !r.me ? `<button class="btn sm red" data-kick="${esc(r.pid)}">Remove</button>` : ''}</div>`).join('') + `</div><button class="btn sm red" id="btnLeave" style="margin-top:6px">${isLeader() ? 'Disband party' : 'Leave party'}</button>`;
       h += `<p class="dim" style="font-size:12.5px">Party members in the same zone share kills, quest credit and healing. Type /p to talk to your party.</p>`;
     } else h += `<p class="dim">You are not in a party. Invite someone from the list below, or type /invite name.</p>`;
     h += `<div class="lab" style="margin-top:10px">Players online</div>`;
     if (!on) h += `<p class="dim">${net.state === 'checking' ? 'Connecting…' : window.vmDesktop ? 'Could not reach the online world. Check your internet connection, then restart Vaelmoor.' : 'Online play needs Vaelmoor opened from its claude.ai link while signed in. Share the link with friends so they can join you.'}</p>`;
     else if (!net.online.length) h += `<p class="dim">Nobody else is online right now. ${window.vmDesktop ? 'Friends who install Vaelmoor join the same world automatically.' : 'Share this page\'s link with friends so they can create heroes and join you.'}</p>`;
-    else h += `<div class="list">` + net.online.map(o => `<div class="it"><span class="crest" style="width:26px;height:26px;font-size:12px;background:${FACTIONS[o.fac].col}">${esc(o.name[0])}</span>${o.gm ? '<span class="gm">GM</span>' : ''}<b style="color:${CLASSES[o.cls].col}">${esc(o.name)}</b><span class="dim">${o.level} ${RACES[o.race].name} ${CLASSES[o.cls].name} · ${esc(ZONES[o.zone]?.name || '')}</span><span style="flex:1"></span><button class="btn sm" data-wh="${esc(o.name)}">Whisper</button>${!hostileFactions(RACES[C.race].fac, o.fac) && !o.pt ? `<button class="btn sm" data-inv="${esc(o.pid)}">Invite</button>` : ''}</div>`).join('') + `</div>`;
+    else h += `<div class="list">` + net.online.map(o => `<div class="it"><span class="crest" style="width:26px;height:26px;font-size:12px;background:${FACTIONS[o.fac].col}">${esc(o.name[0])}</span>${o.gm ? '<span class="gm">GM</span>' : ''}<b style="color:${CLASSES[o.cls].col}">${esc(o.name)}</b><span class="dim">${o.level} ${RACES[o.race].name} ${CLASSES[o.cls].name} · ${esc(zoneLabel(o.zone) || '')}</span><span style="flex:1"></span><button class="btn sm" data-wh="${esc(o.name)}">Whisper</button>${!hostileFactions(RACES[C.race].fac, o.fac) && !o.pt ? `<button class="btn sm" data-inv="${esc(o.pid)}">Invite</button>` : ''}</div>`).join('') + `</div>`;
     b.innerHTML = h;
     for (const e of b.querySelectorAll('[data-wh]')) e.onclick = () => { $('chatIn').value = '/w ' + e.dataset.wh + ' '; $('chatIn').focus(); };
     for (const e of b.querySelectorAll('[data-inv]')) e.onclick = () => invite(e.dataset.inv);
@@ -721,7 +724,7 @@ function openNpc(n) {
     const ready = Q.filter(q => q.giver === n.role && questReady(q));
     const avail = Q.filter(q => q.giver === n.role && questAvailable(q));
     const act = Q.filter(q => q.giver === n.role && C.quests[q.uid]?.s === 'active' && !questReady(q));
-    const greet = { quest: `Well met, ${C.name}. ${W.Z.town} needs every able hand these days.`, quest2: `Keep your blade sharp, traveler. The wilds grow restless.`, vendor: `Vials, spices, thread and bread! Fair prices for fair folk.`, trainer: `A trade will serve you well: gather what the land offers, or craft what heroes need.`, flight: `My mounts can carry you to any friendly land in the realm.`, inn: `Rest your bones, ${C.name}. You'll wake here if the wilds get the better of you.`, guard: `Move along, ${C.name}. Nothing with fangs gets past these gates while I stand watch. If something chases you, run to us.` }[n.role];
+    const greet = { quest: `Well met, ${C.name}. ${W.Z.town} needs every able hand these days.`, quest2: `Keep your blade sharp, traveler. The wilds grow restless.`, vendor: `Vials, spices, thread and bread! Fair prices for fair folk.`, trainer: `A trade will serve you well: gather what the land offers, or craft what heroes need.`, flight: `My mounts can carry you to any friendly land in the realm.`, rift: `The rifts tear open onto places that should not be, ${C.name}. Step through, cut down what waits there, and face its Guardian before the rift closes.`, inn: `Rest your bones, ${C.name}. You'll wake here if the wilds get the better of you.`, guard: `Move along, ${C.name}. Nothing with fangs gets past these gates while I stand watch. If something chases you, run to us.` }[n.role];
     let h = `<div class="dim" style="margin-bottom:4px">&lt;${esc(n.title)}&gt;</div><div class="qtext">${esc(greet)}</div><div class="list" style="margin-top:10px">`;
     for (const q of ready) h += `<div class="opt" data-q="${q.uid}"><span class="mk" style="color:#ffd200">?</span>${esc(q.name)}</div>`;
     for (const q of avail) h += `<div class="opt" data-q="${q.uid}"><span class="mk" style="color:#ffd200">!</span>${esc(q.name)} <span class="dim">(level ${q.lvl})</span></div>`;
@@ -729,12 +732,14 @@ function openNpc(n) {
     if (n.role === 'vendor') h += `<div class="opt" data-act="vendor"><span class="mk">◆</span>Let me browse your goods.</div>`;
     if (n.role === 'trainer') h += `<div class="opt" data-act="trainer"><span class="mk">◆</span>Teach me a profession.</div>`;
     if (n.role === 'flight') h += `<div class="opt" data-act="flight"><span class="mk">◆</span>Show me where I can fly.</div>`;
+    if (n.role === 'rift') h += `<div class="opt" data-act="rift"><span class="mk" style="color:#c890ff">◆</span>Open a Greater Rift.</div>`;
     if (n.role === 'inn') h += `<div class="opt" data-act="inn"><span class="mk">◆</span>Buy a hot meal (restores health and mana).</div>`;
     b.innerHTML = h + `</div>`;
     for (const e of b.querySelectorAll('[data-q]')) e.onclick = () => openQuest(questById(e.dataset.q));
     for (const e of b.querySelectorAll('[data-act]')) e.onclick = () => {
       const a = e.dataset.act;
       if (a === 'vendor') openVendor(n); if (a === 'trainer') openTrainer(); if (a === 'flight') openFlight();
+      if (a === 'rift') { emit('openRiftWin'); return; }
       if (a === 'inn') { const cost = Math.round(scale(C.level) * 5); if (C.gold < cost) return emit('err', 'Not enough money.'); addGold(-cost); C.hp = S.maxHp; if (CLASSES[C.cls].res !== 'rage') C.res = 100; emit('msg', 'You feel refreshed.'); }
     };
   };
@@ -925,7 +930,7 @@ function setupPassive(cv) {
 
 // ---------- per-frame HUD ----------
 export function windowKey(code) {
-  const map = { KeyC: 'char', KeyB: 'bags', KeyU: 'book', KeyN: 'talents', KeyP: 'passive', KeyK: 'prof', KeyL: 'quests', KeyM: 'map', KeyO: 'social' };
+  const map = { KeyC: 'char', KeyB: 'bags', KeyU: 'book', KeyN: 'talents', KeyP: 'passive', KeyK: 'prof', KeyL: 'quests', KeyM: 'map', KeyO: 'social', KeyG: 'paragon' };
   if (map[code]) { toggle(map[code]); return true; }
   if (code === 'Escape') {
     if ($('invite') && !$('invite').classList.contains('hidden')) { $('invite').classList.add('hidden'); return true; }
@@ -948,8 +953,10 @@ export function updateHUD(dt, cam) {
   if (c) { cb.querySelector('i').style.transform = `scaleX(${clamp(c.t / c.max, 0, 1)})`; cb.querySelector('span').textContent = `${c.label} ${Math.max(0, c.max - c.t).toFixed(1)}`; }
   // xp
   const need = xpNeed(C.level);
-  $('xp').querySelector('i').style.transform = `scaleX(${C.level >= MAX_LEVEL ? 1 : C.xp / need})`;
-  $('xp').querySelector('span').textContent = C.level >= MAX_LEVEL ? 'Maximum level' : `Level ${C.level} · ${C.xp} / ${need} experience`;
+  // past level 420 the bar shows Paragon progress
+  const pg = C.paragon, pneed = paragonNeed(pg ? pg.level : 0), pmax = pg && pg.level >= PARAGON_MAX;
+  $('xp').querySelector('i').style.transform = `scaleX(${C.level >= MAX_LEVEL ? (pmax ? 1 : pg.xp / pneed) : C.xp / need})`;
+  $('xp').querySelector('span').textContent = C.level >= MAX_LEVEL ? (pmax ? `Paragon ${PARAGON_MAX.toLocaleString('en-US')} (maximum)` : `Paragon ${pg.level.toLocaleString('en-US')} · ${pg.xp.toLocaleString('en-US')} / ${pneed.toLocaleString('en-US')}`) : `Level ${C.level} · ${C.xp} / ${need} experience`;
   // errors and prompts
   if (errT > 0) { errT -= dt; if (errT <= 0) $('err').textContent = ''; }
   let pr = '';
