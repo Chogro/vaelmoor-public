@@ -107,7 +107,14 @@ function talTip(id) {
 
 // ---------- windows ----------
 const wins = {};
-let zTop = 31;
+// bring a window to the front. Only open windows are restacked, into a small band starting at 31, so
+// windows never climb above the tooltip (z 100) or the full-screen menus (z 40), however often they are clicked.
+function raise(el) {
+  const open = Object.values(wins).map(o => o.el).filter(e => e !== el && !e.classList.contains('hidden'))
+    .sort((a, b) => (+a.style.zIndex || 30) - (+b.style.zIndex || 30));
+  open.push(el);
+  open.forEach((e, i) => { e.style.zIndex = Math.min(39, 31 + i); });
+}
 export function win(id, title, w, build, opts = {}) {
   let o = wins[id];
   if (!o) {
@@ -117,7 +124,7 @@ export function win(id, title, w, build, opts = {}) {
     el.innerHTML = `<header><h2>${title}</h2><button class="x" aria-label="Close">×</button></header><div class="body"></div>`;
     $('wins').appendChild(el);
     el.querySelector('.x').onclick = () => closeWin(id);
-    el.addEventListener('mousedown', () => { el.style.zIndex = ++zTop; });
+    el.addEventListener('mousedown', () => raise(el));
     const hd = el.querySelector('header');
     hd.addEventListener('mousedown', ev => {
       if (ev.target.closest('button')) return;
@@ -132,7 +139,7 @@ export function win(id, title, w, build, opts = {}) {
   o.build = build;
   return o;
 }
-export function openWin(id) { const o = wins[id]; if (!o) return; o.el.classList.remove('hidden'); o.el.style.zIndex = ++zTop; o.build(o.body); sfx('click'); }
+export function openWin(id) { const o = wins[id]; if (!o) return; o.el.classList.remove('hidden'); raise(o.el); o.build(o.body); sfx('click'); }
 export function closeWin(id) { const o = wins[id]; if (!o || o.el.classList.contains('hidden')) return false; o.el.classList.add('hidden'); hideTip(); if (o.opts.onClose) o.opts.onClose(); return true; }
 const isOpen = id => wins[id] && !wins[id].el.classList.contains('hidden');
 function refresh(id) { if (isOpen(id)) wins[id].build(wins[id].body); }
